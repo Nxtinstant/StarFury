@@ -1,0 +1,5 @@
+FreeSans-Devanagari.ttf is a subset (Basic Latin, Latin-1/Extended-A and Devanagari) of GNU FreeSans Bold, from GNU FreeFont
+(https://www.gnu.org/software/freefont/). FreeFont is licensed under the GNU General Public License version 3 or later with the
+font exception: "As a special exception, if you create a document which uses this font, and embed this font or unaltered
+portions of this font into the document, this font does not by itself cause the resulting document to be covered by the GNU
+General Public License."  Full text: https://www.gnu.org/licenses/gpl-3.0.html

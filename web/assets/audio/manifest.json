@@ -1,0 +1,282 @@
+{
+"fx|laser|0": {
+"file": "fx_laser_0.ogg",
+"frames": 38807,
+"rate": 44100
+},
+"fx|laser|1": {
+"file": "fx_laser_1.ogg",
+"frames": 38807,
+"rate": 44100
+},
+"fx|laser|2": {
+"file": "fx_laser_2.ogg",
+"frames": 38807,
+"rate": 44100
+},
+"fx|enemy_laser|0": {
+"file": "fx_enemy_laser_0.ogg",
+"frames": 52037,
+"rate": 44100
+},
+"fx|enemy_laser|1": {
+"file": "fx_enemy_laser_1.ogg",
+"frames": 52037,
+"rate": 44100
+},
+"fx|enemy_laser|2": {
+"file": "fx_enemy_laser_2.ogg",
+"frames": 52037,
+"rate": 44100
+},
+"fx|hit|0": {
+"file": "fx_hit_0.ogg",
+"frames": 22490,
+"rate": 44100
+},
+"fx|hit|1": {
+"file": "fx_hit_1.ogg",
+"frames": 22490,
+"rate": 44100
+},
+"fx|hit|2": {
+"file": "fx_hit_2.ogg",
+"frames": 22490,
+"rate": 44100
+},
+"fx|explosion|0": {
+"file": "fx_explosion_0.ogg",
+"frames": 110249,
+"rate": 44100
+},
+"fx|explosion|1": {
+"file": "fx_explosion_1.ogg",
+"frames": 110249,
+"rate": 44100
+},
+"fx|explosion|2": {
+"file": "fx_explosion_2.ogg",
+"frames": 110249,
+"rate": 44100
+},
+"fx|big_explosion|0": {
+"file": "fx_big_explosion_0.ogg",
+"frames": 220499,
+"rate": 44100
+},
+"fx|bomb|0": {
+"file": "fx_bomb_0.ogg",
+"frames": 202859,
+"rate": 44100
+},
+"fx|pickup|0": {
+"file": "fx_pickup_0.ogg",
+"frames": 44099,
+"rate": 44100
+},
+"fx|powerup|0": {
+"file": "fx_powerup_0.ogg",
+"frames": 97019,
+"rate": 44100
+},
+"fx|hurt|0": {
+"file": "fx_hurt_0.ogg",
+"frames": 46304,
+"rate": 44100
+},
+"fx|alarm|0": {
+"file": "fx_alarm_0.ogg",
+"frames": 148175,
+"rate": 44100
+},
+"fx|select|0": {
+"file": "fx_select_0.ogg",
+"frames": 16757,
+"rate": 44100
+},
+"fx|move|0": {
+"file": "fx_move_0.ogg",
+"frames": 7496,
+"rate": 44100
+},
+"fx|wave|0": {
+"file": "fx_wave_0.ogg",
+"frames": 136709,
+"rate": 44100
+},
+"fx|victory|0": {
+"file": "fx_victory_0.ogg",
+"frames": 264599,
+"rate": 44100
+},
+"fx|gameover|0": {
+"file": "fx_gameover_0.ogg",
+"frames": 229319,
+"rate": 44100
+},
+"fx|warn|0": {
+"file": "fx_warn_0.ogg",
+"frames": 22931,
+"rate": 44100
+},
+"fx|flyby|0": {
+"file": "fx_flyby_0.ogg",
+"frames": 70559,
+"rate": 44100
+},
+"fx|flyby|1": {
+"file": "fx_flyby_1.ogg",
+"frames": 70559,
+"rate": 44100
+},
+"fx|flyby|2": {
+"file": "fx_flyby_2.ogg",
+"frames": 70559,
+"rate": 44100
+},
+"fx|spread|0": {
+"file": "fx_spread_0.ogg",
+"frames": 30427,
+"rate": 44100
+},
+"fx|spread|1": {
+"file": "fx_spread_1.ogg",
+"frames": 30427,
+"rate": 44100
+},
+"fx|spread|2": {
+"file": "fx_spread_2.ogg",
+"frames": 30427,
+"rate": 44100
+},
+"fx|plasma|0": {
+"file": "fx_plasma_0.ogg",
+"frames": 52037,
+"rate": 44100
+},
+"fx|plasma|1": {
+"file": "fx_plasma_1.ogg",
+"frames": 52037,
+"rate": 44100
+},
+"fx|plasma|2": {
+"file": "fx_plasma_2.ogg",
+"frames": 52037,
+"rate": 44100
+},
+"fx|missile|0": {
+"file": "fx_missile_0.ogg",
+"frames": 57329,
+"rate": 44100
+},
+"fx|missile|1": {
+"file": "fx_missile_1.ogg",
+"frames": 57329,
+"rate": 44100
+},
+"fx|rail|0": {
+"file": "fx_rail_0.ogg",
+"frames": 92609,
+"rate": 44100
+},
+"fx|rail|1": {
+"file": "fx_rail_1.ogg",
+"frames": 92609,
+"rate": 44100
+},
+"fx|arc|0": {
+"file": "fx_arc_0.ogg",
+"frames": 26459,
+"rate": 44100
+},
+"fx|arc|1": {
+"file": "fx_arc_1.ogg",
+"frames": 26459,
+"rate": 44100
+},
+"fx|arc|2": {
+"file": "fx_arc_2.ogg",
+"frames": 26459,
+"rate": 44100
+},
+"fx|laser_soft|0": {
+"file": "fx_laser_soft_0.ogg",
+"frames": 9260,
+"rate": 44100
+},
+"fx|laser_soft|1": {
+"file": "fx_laser_soft_1.ogg",
+"frames": 9260,
+"rate": 44100
+},
+"fx|laser_soft|2": {
+"file": "fx_laser_soft_2.ogg",
+"frames": 9260,
+"rate": 44100
+},
+"fx|buy|0": {
+"file": "fx_buy_0.ogg",
+"frames": 79379,
+"rate": 44100
+},
+"fx|combo0|0": {
+"file": "fx_combo0_0.ogg",
+"frames": 28223,
+"rate": 44100
+},
+"fx|combo1|0": {
+"file": "fx_combo1_0.ogg",
+"frames": 28223,
+"rate": 44100
+},
+"fx|combo2|0": {
+"file": "fx_combo2_0.ogg",
+"frames": 28223,
+"rate": 44100
+},
+"fx|combo3|0": {
+"file": "fx_combo3_0.ogg",
+"frames": 28223,
+"rate": 44100
+},
+"fx|combo4|0": {
+"file": "fx_combo4_0.ogg",
+"frames": 28223,
+"rate": 44100
+},
+"fx|combo5|0": {
+"file": "fx_combo5_0.ogg",
+"frames": 28223,
+"rate": 44100
+},
+"fx|engine_idle|0": {
+"file": "fx_engine_idle_0.ogg",
+"frames": 88200,
+"rate": 44100
+},
+"fx|engine_boost|0": {
+"file": "fx_engine_boost_0.ogg",
+"frames": 88200,
+"rate": 44100
+},
+"music|pad|0": {
+"file": "music_pad_0.ogg",
+"frames": 1008000,
+"rate": 44100
+},
+"music|groove|0": {
+"file": "music_groove_0.ogg",
+"frames": 1008000,
+"rate": 44100
+},
+"music|drums|0": {
+"file": "music_drums_0.ogg",
+"frames": 1008000,
+"rate": 44100
+},
+"music|lead|0": {
+"file": "music_lead_0.ogg",
+"frames": 1008000,
+"rate": 44100
+}
+}

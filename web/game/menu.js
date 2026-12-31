@@ -1,0 +1,229 @@
+// Menus: title screen, ship shop, settings, how-to-play, pause. Progress (credits, owned items, best score, settings) is saved in this browser.
+import { LW, LH } from "../render.js";
+import { drawText, measure, rgb } from "./ui.js";
+import * as C from "./config.js";
+import { Player, paintColors } from "./entities.js";
+import { makeLoadout } from "./shop.js";
+import { GameScene } from "./game.js";
+import { openStory } from "./storymenu.js";
+import { LanguageScene } from "./language.js";
+import { AccessScene } from "./access.js";
+import { MultiplayerMenu } from "./multiplayer.js";
+import { TutorialScene, TutorialOffer } from "./tutorial.js";
+
+export class Save {
+  constructor(id) {
+    this.key = "sf_save_" + (id || "guest"); this.d = { credits: 0, owned: [], equipped: {}, best: 0, cleared: 0, levelBest: {}, settings: { shake: true, reduce_flash: false, show_fps: false, quality: "Auto", lang: "en", tutorial_done: false, colorblind: "OFF", contrast: false, game_speed: "100%", text_size: "NORMAL" } };
+    try { const r = JSON.parse(localStorage.getItem(this.key) || "null"); if (r) Object.assign(this.d, r, { settings: { ...this.d.settings, ...(r.settings || {}) } }); } catch (_) {}
+  }
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (_) {} }
+  levelOpen(n) { return n >= 1 && n <= Math.min(C.LEVEL_COUNT, this.d.cleared + 1); }
+  completeLevel(n, score) { if (this.levelOpen(n)) this.d.cleared = Math.max(this.d.cleared, n); this.d.levelBest[n] = Math.max(this.d.levelBest[n] || 0, score); this.save(); }
+  buy(it) { if (this.d.credits < it.price) return false; this.d.credits -= it.price; this.d.owned.push(it.id); this.save(); return true; }
+  /** Credits for a finished run: 2, or 3 for a strong score (same rule as the PC game), plus the Salvage Rig bonus. */
+  earn(score, mult = 1) { if (score < 300) return 0; const n = Math.max(1, Math.round((score >= 4000 ? 3 : 2) * mult)); this.d.credits += n; this.save(); return n; }
+}
+
+/** Shared look: live space behind a slowly turning ship. */
+export class Stage {
+  constructor(app) { this.app = app; this.t = 0; this.ship = new Player(app.loadout); this.ship.alive = true; this.hits = []; }
+  update(dt) {
+    this.t += dt; const a = this.app, r = a.cam; this.ship.age += dt; this.ship.vx = Math.sin(this.t * 0.8) * 8; this.ship.rot[2] = -this.ship.vx * 0.045; this.ship.rot[0] = 0;
+    a.audio.mode = "menu"; a.audio.engine = 0; this.p = a.pointer; this.dt = dt;
+  }
+  draw(x = 0, y = -0.4) {
+    const r = this.app.cam, s = this.ship; s.x = x; s.y = y; s.z = 0;
+    r.nearFade = 0; r.roll = 0; r.cam = [Math.sin(this.t * 0.3) * 1.2, 3 + Math.sin(this.t * 0.22) * 0.4, -16]; r.zoom = 1;
+    r.updateFg(this.dt || 0.016, 18); r.begin(); s.draw(r); r.render();
+  }
+}
+
+export const btn = (g, p, label, x, y, w, h, on = true, hot = false, fs = 30) => {
+  const over = p && p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h, lit = over || hot;
+  g.save(); g.fillStyle = lit ? "rgba(0,240,255,.22)" : "rgba(10,12,34,.62)"; g.strokeStyle = rgb(lit ? C.CYAN : [70, 80, 140], on ? 1 : 0.4); g.lineWidth = 2;
+  g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); g.stroke(); g.restore();
+  drawText(g, label, x + w / 2, y + h / 2, fs, on ? (lit ? C.WHITE : [200, 210, 240]) : C.GREY, "center", 1, "ui");
+  return over && p.clicked && on;
+};
+
+export class MainMenu {
+  constructor(app) {
+    this.app = app; this.st = new Stage(app); this.sel = 0; this.t = 0;
+    this.main = ["STORY", "LEVELS", "PLAY ENDLESS", "CO-OP ONLINE"]; this.more = ["SHOP", "TUTORIAL", "HOW TO PLAY", "SETTINGS"]; this.items = [...this.main, ...this.more];
+    app.audio.stopMusic(); app.syncBackground(1, true);
+  }
+  update(dt) {
+    this.t += dt; this.st.update(dt); const a = this.app, n = this.items.length;
+    for (const c of a.input.pressed.splice(0)) {
+      if (c === "ArrowUp" || c === "KeyW") this.sel = this.sel >= 4 ? 3 : (this.sel + 3) % 4;
+      else if (c === "ArrowDown" || c === "KeyS") this.sel = this.sel < 3 ? this.sel + 1 : this.sel === 3 ? 4 : 4 + (this.sel - 4);
+      else if (c === "ArrowLeft" || c === "KeyA") this.sel = this.sel >= 4 ? 4 + (this.sel - 4 + 3) % 4 : this.sel;
+      else if (c === "ArrowRight" || c === "KeyD") this.sel = this.sel >= 4 ? 4 + (this.sel - 4 + 1) % 4 : 4;
+      else if (c === "Enter" || c === "Space") this.pick(this.sel);
+    }
+  }
+  pick(i) {
+    const a = this.app, k = this.items[i]; a.audio.play("select");
+    if (["STORY", "LEVELS", "PLAY ENDLESS"].includes(k) && !a.save.d.settings.tutorial_done) { a.save.d.settings.tutorial_done = "offered"; a.save.save(); a.scene = new TutorialOffer(a, () => this.go(k)); return; }
+    this.go(k);
+  }
+  go(k) {
+    const a = this.app;
+    if (k === "STORY") openStory(a); else if (k === "LEVELS") a.scene = new LevelSelect(a); else if (k === "PLAY ENDLESS") a.start(); else if (k === "SHOP") a.scene = new Shop(a); else if (k === "SETTINGS") a.scene = new Settings(a);
+    else if (k === "CO-OP ONLINE") a.scene = new MultiplayerMenu(a); else if (k === "TUTORIAL") a.scene = new TutorialScene(a); else if (k === "HOW TO PLAY") a.scene = new HowTo(a);
+  }
+  draw() { const s = this.st.ship; this.st.draw(Math.min(9.5, 5 + (LW - 1280) / 160), 0.9 + Math.sin(this.t * 0.9) * 0.25); }
+  sub(k) {
+    const d = this.app.save.d;
+    return k === "STORY" ? `MISSION ${Math.min(22, (+d.story || 0) + 1)} OF 22` : k === "LEVELS" ? `LEVEL ${Math.min(600, d.cleared + 1)}` : k === "PLAY ENDLESS" ? `BEST ${d.best.toLocaleString("en-US")}` : k === "CO-OP ONLINE" ? "FLY WITH A FRIEND" : "";
+  }
+  drawHud(g) {
+    g.clearRect(0, 0, LW, LH); const p = this.app.pointer, t = this.t, ease = (x) => 1 - (1 - Math.max(0, Math.min(1, x))) ** 3;
+    const grad = g.createLinearGradient(0, 0, LW * 0.62, 0); grad.addColorStop(0, "rgba(0,4,20,.72)"); grad.addColorStop(1, "rgba(0,4,20,0)"); g.fillStyle = grad; g.fillRect(0, 0, LW * 0.62, LH);
+    const e0 = ease(t / 0.7); drawText(g, "STAR FURY", 78 - (1 - e0) * 80, 46, 132, C.CYAN, "topleft", e0);
+    g.fillStyle = "rgba(0,240,255,.8)"; g.fillRect(84, 186, 150 * e0, 3);
+    drawText(g, "DEFEND THE SOLAR SYSTEM", 84, 198, 24, C.GREY, "topleft", e0);
+    this.main.forEach((k, i) => {
+      const e = ease((t - 0.25 - i * 0.09) / 0.45), y = 250 + i * 74, hot = this.sel === i, hit = p.x >= 70 && p.x <= 640 && p.y >= y - 4 && p.y <= y + 62;
+      if (hit && p.moved) this.sel = i; const x = 84 - (1 - e) * 70 + (hot ? 14 : 0);
+      if (hot) { const gr = g.createLinearGradient(60, 0, 640, 0); gr.addColorStop(0, "rgba(0,240,255,.30)"); gr.addColorStop(1, "rgba(0,240,255,0)"); g.fillStyle = gr; g.fillRect(60, y - 2, 580, 62); g.fillStyle = rgb(C.CYAN); g.fillRect(60, y - 2, 5, 62); }
+      drawText(g, k, x, y, 46, hot ? C.WHITE : [170, 185, 225], "topleft", e);
+      const sub = this.sub(k); if (sub) drawText(g, sub, x + 6, y + 50, 17, hot ? C.CYAN : [110, 125, 170], "topleft", e, "small");
+      if (hit && p.clicked) this.pick(i);
+    });
+    let x = 84; this.more.forEach((k, j) => {
+      const i = 4 + j, e = ease((t - 0.7 - j * 0.07) / 0.4), hot = this.sel === i, w = measure(g, k, 26) + 26, y = 566, hit = p.x >= x - 8 && p.x <= x + w - 8 && p.y >= y - 8 && p.y <= y + 44;
+      if (hit && p.moved) this.sel = i;
+      g.fillStyle = hot ? "rgba(0,240,255,.22)" : "rgba(10,14,40,.55)"; g.strokeStyle = hot ? rgb(C.CYAN) : "rgba(110,125,190,.5)"; g.lineWidth = 1.5; g.globalAlpha = e; g.beginPath(); g.roundRect(x - 8, y - 6, w, 46, 10); g.fill(); g.stroke(); g.globalAlpha = 1;
+      drawText(g, k, x + 5, y + 2, 26, hot ? C.WHITE : [170, 185, 225], "topleft", e); if (hit && p.clicked) this.pick(i); x += w + 12;
+    });
+    drawText(g, `CREDITS ${this.app.save.d.credits}`, 84, LH - 56, 24, C.YELLOW, "topleft", e0); drawText(g, "ARROWS / WASD + ENTER, OR CLICK", 84, LH - 28, 15, [110, 125, 170], "topleft", e0, "small");
+    drawText(g, "v1.0  NEXTGINE", LW - 24, LH - 28, 15, [110, 125, 170], "topright", e0, "small");
+    p.clicked = false; p.moved = false;
+  }
+}
+
+const CATS = [["paint", "PAINTS"], ["flame", "FLAMES"], ["bolt", "BOLTS"], ["weapon", "WEAPONS"], ["upgrade", "UPGRADES"]];
+export class Shop {
+  constructor(app) { this.app = app; this.st = new Stage(app); this.cat = 0; this.page = 0; this.msg = ""; this.mt = 0; }
+  items() { return this.app.data.items.filter((i) => i.cat === CATS[this.cat][0]); }
+  owned(it) { const s = this.app.save.d, d = this.app.data.defaults; return s.owned.includes(it.id) || d[it.cat] === it.id; }
+  refresh() { const a = this.app, s = a.save.d; a.loadout = makeLoadout(a.data, s.owned, s.equipped); this.st.ship = new Player(a.loadout); this.st.ship.alive = true; }
+  update(dt) { this.st.update(dt); this.mt -= dt; for (const c of this.app.input.pressed.splice(0)) if (c === "Escape") this.back(); }
+  back() { this.app.scene = new MainMenu(this.app); }
+  draw() { this.st.draw(-7.5, 1.2); }
+  drawHud(g) {
+    g.clearRect(0, 0, LW, LH); const a = this.app, p = a.pointer, sv = a.save, its = this.items(), per = 7, pages = Math.ceil(its.length / per);
+    drawText(g, "SHOP", 40, 22, 64, C.CYAN); drawText(g, `CREDITS ${sv.d.credits}`, LW - 40, 34, 36, C.YELLOW, "topright");
+    CATS.forEach(([, n], i) => { if (btn(g, p, n, 40 + i * 150, 104, 142, 44, true, i === this.cat, 22)) { this.cat = i; this.page = 0; } });
+    its.slice(this.page * per, this.page * per + per).forEach((it, k) => {
+      const x = 420, y = 170 + k * 62, own = this.owned(it), eq = sv.d.equipped[it.cat] === it.id || (!sv.d.equipped[it.cat] && a.data.defaults[it.cat] === it.id);
+      g.fillStyle = "rgba(10,12,34,.7)"; g.beginPath(); g.roundRect(x, y, LW - x - 40, 54, 10); g.fill();
+      drawText(g, it.name, x + 16, y + 6, 26, eq ? C.GREEN : C.WHITE); drawText(g, it.desc, x + 16, y + 32, 17, C.GREY, "topleft", 1, "small");
+      if (it.cat === "paint" && it.data) { const c = it.data.hull || [120, 130, 150], h = it.data.hue; g.fillStyle = rgb(c); g.fillRect(x + 440, y + 14, 26, 26); if (h != null) { g.fillStyle = `hsl(${h},90%,55%)`; g.fillRect(x + 470, y + 14, 14, 26); } }
+      const label = eq ? "EQUIPPED" : own ? "EQUIP" : `BUY ${it.price}`, bx = LW - 40 - 150, can = eq ? false : own || sv.d.credits >= it.price;
+      if (btn(g, p, label, bx, y + 5, 140, 44, can)) {
+        if (own) { if (it.cat !== "upgrade") { sv.d.equipped[it.cat] = it.id; sv.save(); this.refresh(); a.audio.play("select"); } }
+        else if (sv.buy(it)) { if (it.cat !== "upgrade") sv.d.equipped[it.cat] = it.id; sv.save(); this.refresh(); a.audio.play("powerup"); this.msg = "PURCHASED " + it.name.toUpperCase(); this.mt = 2; }
+      }
+    });
+    if (pages > 1) { if (btn(g, p, "◀", 420, LH - 70, 70, 44, this.page > 0)) this.page--; drawText(g, `${this.page + 1} / ${pages}`, 560, LH - 62, 26, C.GREY, "center"); if (btn(g, p, "▶", 630, LH - 70, 70, 44, this.page < pages - 1)) this.page++; }
+    if (btn(g, p, "BACK", 40, LH - 70, 160, 48)) this.back();
+    if (this.mt > 0) drawText(g, this.msg, 40, 200, 26, C.GREEN);
+    drawText(g, "Credits are earned by scoring in a run.", 40, 170, 20, C.GREY, "topleft", 1, "small");
+    p.clicked = false;
+  }
+}
+
+export class Settings {
+  constructor(app) { this.app = app; this.st = new Stage(app); }
+  update(dt) { this.st.update(dt); for (const c of this.app.input.pressed.splice(0)) if (c === "Escape") this.back(); }
+  back() { this.app.scene = new MainMenu(this.app); }
+  draw() { this.st.draw(0, 0.2); }
+  drawHud(g) {
+    g.clearRect(0, 0, LW, LH); const a = this.app, p = a.pointer, s = a.save.d.settings; drawText(g, "SETTINGS", LW / 2, 40, 80, C.CYAN, "center");
+    const rows = [["Screen shake", s.shake ? "ON" : "OFF", () => { s.shake = !s.shake; }], ["Reduce flashes", s.reduce_flash ? "ON" : "OFF", () => { s.reduce_flash = !s.reduce_flash; }],
+      ["Show FPS", s.show_fps ? "ON" : "OFF", () => { s.show_fps = !s.show_fps; }], ["Quality", s.quality, () => { const q = ["Auto", "High", "Medium", "Low"]; s.quality = q[(q.indexOf(s.quality) + 1) % 4]; }],
+      ["Volume", Math.round(a.audio.master * 100) + "%", () => { a.audio.master = a.audio.master >= 1 ? 0 : Math.min(1, +(a.audio.master + 0.2).toFixed(1)); a.save.d.volume = a.audio.master; }]];
+    rows.forEach(([n, v, f], i) => { const y = 160 + i * 62; drawText(g, n, LW / 2 - 300, y + 8, 30, C.WHITE); if (btn(g, p, v, LW / 2 + 100, y, 200, 52, true, false, 26)) { f(); a.applySettings(); a.save.save(); } });
+    if (btn(g, p, "LANGUAGE", LW / 2 - 300, LH - 170, 280, 52)) a.scene = new LanguageScene(a);
+    if (btn(g, p, "ACCESSIBILITY", LW / 2 + 20, LH - 170, 280, 52, true, false, 26)) a.scene = new AccessScene(a);
+    if (btn(g, p, "BACK", LW / 2 - 100, LH - 100, 200, 52)) this.back(); p.clicked = false;
+  }
+}
+
+export class HowTo {
+  constructor(app) { this.app = app; this.st = new Stage(app); }
+  update(dt) { this.st.update(dt); for (const c of this.app.input.pressed.splice(0)) if (c === "Escape" || c === "Enter") this.back(); }
+  back() { this.app.scene = new MainMenu(this.app); }
+  draw() { this.st.draw(0, 0.2); }
+  drawHud(g) {
+    g.clearRect(0, 0, LW, LH); const p = this.app.pointer; drawText(g, "HOW TO PLAY", LW / 2, 40, 80, C.CYAN, "center");
+    const lines = [["MOVE", "WASD or arrow keys  ·  touch stick on phones"], ["FIRE", "Space or Z  ·  hold the FIRE button"], ["BOMB", "B or X  ·  the BOMB button (clears the screen)"], ["PAUSE", "P or Esc"],
+      ["GOAL", "Survive the waves, collect crystals, beat a boss every 5th wave."], ["PICKUPS", "Gold = weapon power, green = repair, pink = bomb"]];
+    lines.forEach(([a, b], i) => { drawText(g, a, 230, 200 + i * 64, 30, C.YELLOW); drawText(g, b, 400, 204 + i * 64, 26, C.WHITE, "topleft", 1, "ui"); });
+    if (btn(g, p, "BACK", LW / 2 - 100, LH - 100, 200, 52)) this.back(); p.clicked = false;
+  }
+}
+
+/** Pause overlay drawn by the app on top of a paused GameScene. */
+export function pauseMenu(app, g, s) {
+  const p = app.pointer; g.fillStyle = "rgba(0,0,10,.6)"; g.fillRect(0, 0, LW, LH); drawText(g, "PAUSED", LW / 2, 150, 110, C.CYAN, "center");
+  if (btn(g, p, "RESUME", LW / 2 - 160, 330, 320, 58)) s.paused = false; if (btn(g, p, "QUIT TO MENU", LW / 2 - 160, 408, 320, 58)) { app.finishRun(s); app.scene = new MainMenu(app); } p.clicked = false;
+}
+
+export class LevelSelect {
+  constructor(app) { this.app = app; this.st = new Stage(app); this.sel = Math.min(C.LEVEL_COUNT, app.save.d.cleared + 1); this.COLS = 10; this.per = 40; }
+  get page() { return Math.floor((this.sel - 1) / this.per); }
+  update(dt) {
+    this.st.update(dt); const s = this.app.save;
+    for (const c of this.app.input.pressed.splice(0)) {
+      const mv = (d) => { this.sel = Math.max(1, Math.min(C.LEVEL_COUNT, this.sel + d)); };
+      if (c === "Escape") this.back(); else if (c === "ArrowLeft" || c === "KeyA") mv(-1); else if (c === "ArrowRight" || c === "KeyD") mv(1);
+      else if (c === "ArrowUp" || c === "KeyW") mv(-this.COLS); else if (c === "ArrowDown" || c === "KeyS") mv(this.COLS); else if (c === "PageUp") mv(-this.per); else if (c === "PageDown") mv(this.per);
+      else if (c === "Home") this.sel = Math.min(C.LEVEL_COUNT, s.d.cleared + 1); else if (c === "Enter" || c === "Space") this.launch(this.sel);
+    }
+  }
+  back() { this.app.scene = new MainMenu(this.app); }
+  launch(n) { if (this.app.save.levelOpen(n)) { this.app.audio.play("select"); this.app.startLevel(n); } else this.app.audio.play("hit", 0.4); }
+  draw() { this.st.draw(0, 5); }
+  drawHud(g) {
+    g.clearRect(0, 0, LW, LH); g.fillStyle = "rgba(0,0,12,.55)"; g.fillRect(0, 0, LW, LH);
+    const a = this.app, p = a.pointer, sv = a.save, first = this.page * this.per + 1, CW = 110, CH = 84, x0 = (LW - this.COLS * CW) / 2, y0 = 150;
+    drawText(g, "LEVELS", LW / 2, 26, 70, C.CYAN, "midtop"); drawText(g, `${sv.d.cleared} / ${C.LEVEL_COUNT} cleared`, LW / 2, 100, 24, C.GREY, "midtop");
+    for (let lv = first; lv < Math.min(C.LEVEL_COUNT, first + this.per - 1) + 1; lv++) {
+      const i = lv - first, x = x0 + (i % this.COLS) * CW + 5, y = y0 + Math.floor(i / this.COLS) * CH + 5, w = CW - 10, h = CH - 10, open = sv.levelOpen(lv), done = lv <= sv.d.cleared, boss = lv % C.BOSS_LEVEL_EVERY === 0;
+      const over = p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h; if (over && p.moved) this.sel = lv;
+      g.fillStyle = lv === this.sel ? "rgba(0,240,255,.25)" : "rgba(10,12,34,.7)"; g.strokeStyle = rgb(boss ? C.PINK : done ? C.GREEN : open ? C.CYAN : [60, 60, 90], open ? 1 : 0.6); g.lineWidth = lv === this.sel ? 3 : 1.5;
+      g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill(); g.stroke();
+      drawText(g, lv, x + w / 2, y + 24, 34, open ? C.WHITE : [90, 90, 120], "center");
+      drawText(g, !open ? "LOCKED" : boss ? "BOSS" : done ? "CLEARED" : "OPEN", x + w / 2, y + 58, 14, !open ? [90, 90, 120] : boss ? C.PINK : done ? C.GREEN : C.CYAN, "center", 1, "small");
+      if (over && p.clicked) { this.sel = lv; this.launch(lv); }
+    }
+    const pages = Math.ceil(C.LEVEL_COUNT / this.per);
+    if (btn(g, p, "◀", LW / 2 - 200, LH - 72, 70, 44, this.page > 0, false, 26)) this.sel = Math.max(1, this.sel - this.per);
+    drawText(g, `PAGE ${this.page + 1} / ${pages}`, LW / 2, LH - 62, 24, C.GREY, "center");
+    if (btn(g, p, "▶", LW / 2 + 130, LH - 72, 70, 44, this.page < pages - 1, false, 26)) this.sel = Math.min(C.LEVEL_COUNT, this.sel + this.per);
+    if (btn(g, p, "BACK", 40, LH - 72, 160, 48)) this.back();
+    if (btn(g, p, "PLAY", LW - 200, LH - 72, 160, 48, sv.levelOpen(this.sel))) this.launch(this.sel);
+    drawText(g, `BEST ${(sv.d.levelBest[this.sel] || 0).toLocaleString("en-US")}`, LW - 40, 34, 26, C.PINK, "topright"); p.clicked = false; p.moved = false;
+  }
+}
+
+export class LevelEnd {
+  constructor(app, level, won, score) {
+    this.app = app; this.st = new Stage(app); this.level = level; this.won = won; this.score = score; this.sel = 0; app.audio.stopMusic();
+    const sv = app.save; if (won) sv.completeLevel(level, score); this.earned = sv.earn(score, app.loadout.salvage); app.audio.play(won ? "victory" : "gameover");
+    this.items = []; if (won && level < C.LEVEL_COUNT) this.items.push(["NEXT LEVEL", () => app.startLevel(level + 1)]);
+    this.items.push([won ? "PLAY AGAIN" : "TRY AGAIN", () => app.startLevel(level)], ["LEVEL LIST", () => { app.scene = new LevelSelect(app); }], ["MAIN MENU", () => app.menu()]);
+  }
+  update(dt) { this.st.update(dt); for (const c of this.app.input.pressed.splice(0)) { if (c === "ArrowUp") this.sel = (this.sel + this.items.length - 1) % this.items.length; else if (c === "ArrowDown") this.sel = (this.sel + 1) % this.items.length; else if (c === "Enter" || c === "Space") this.items[this.sel][1](); } }
+  draw() { this.st.draw(0, 5); }
+  drawHud(g) {
+    g.clearRect(0, 0, LW, LH); g.fillStyle = "rgba(0,0,12,.5)"; g.fillRect(0, 0, LW, LH); const p = this.app.pointer;
+    drawText(g, this.won ? "LEVEL COMPLETE" : "LEVEL FAILED", LW / 2, 110, 100, this.won ? C.GREEN : C.RED, "center");
+    drawText(g, `Level ${this.level}   Score ${this.score.toLocaleString("en-US")}`, LW / 2, 200, 38, C.WHITE, "center");
+    drawText(g, `Best on this level: ${(this.app.save.d.levelBest[this.level] || 0).toLocaleString("en-US")}    +${this.earned} credits`, LW / 2, 250, 26, C.GREY, "center");
+    this.items.forEach(([t, f], i) => { if (btn(g, p, t, LW / 2 - 200, 320 + i * 66, 400, 54, true, i === this.sel)) f(); }); p.clicked = false;
+  }
+}
