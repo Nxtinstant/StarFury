@@ -1,3 +1,9 @@
+# STAR FURY
+
+### [▶ PLAY NOW](https://nxtinstant.github.io/StarFury/)
+
+(Open the link above in your browser. This page is only the project description.)
+
 # STAR FURY - web version
 
 The whole game in the browser. Phones get on-screen controls automatically, and there is a full-screen button.I dont know hpw Github works so I asked Claude to upload it!
