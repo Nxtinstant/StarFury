@@ -1,9 +1,9 @@
 // Plays the training flight headlessly (same stub approach as sim_test.mjs) and checks each lesson's check, the skip key and the offer.
 import fs from "node:fs";
-import { TutorialScene, TutorialOffer, LESSONS } from "../web/game/tutorial.js";
-import { setData } from "../web/game/entities.js";
-import { makeLoadout } from "../web/game/shop.js";
-const data = JSON.parse(fs.readFileSync(new URL("../web/game/data.json", import.meta.url))); setData(data);
+import { TutorialScene, TutorialOffer, LESSONS } from "../game/tutorial.js";
+import { setData } from "../game/entities.js";
+import { makeLoadout } from "../game/shop.js";
+const data = JSON.parse(fs.readFileSync(new URL("../game/data.json", import.meta.url))); setData(data);
 const fail = (m) => { throw new Error(m); };
 let menus = 0, saves = 0, sounds = {};
 const app = {

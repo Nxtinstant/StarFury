@@ -1,4 +1,4 @@
-import { mqtt, parse, readPublish, newCode, cleanCode } from "../web/game/net.js";
+import { mqtt, parse, readPublish, newCode, cleanCode } from "../game/net.js";
 const big = "x".repeat(300), pk = mqtt.publish("a/b", JSON.stringify({ big }));
 const st = { buf: new Uint8Array(0) }; let out = [];
 for (let i = 0; i < pk.length; i += 7) out.push(...parse(st, pk.subarray(i, i + 7)));          // byte-by-byte-ish: reassembly

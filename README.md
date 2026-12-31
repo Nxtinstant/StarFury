@@ -10,15 +10,15 @@ The whole game in the browser. Phones get on-screen controls automatically, and 
 
 ## Run it
 ```
-python -m http.server -d web 8080
+python -m http.server 8080
 ```
 then open http://localhost:8080 . There is nothing to compile any more: the game and the renderer are JavaScript (WebGL2).
 
 ## Layout
-- `web/render.js` - NextGine web renderer (HDR scene, 3-level bloom, filmic grade, vignette, grain, warp, 4K).
-- `web/game/` - the game, ported from the PC code: `camera.js` (engine3d), `entities.js`, `waves.js`, `fx.js`, `game.js`, `shop.js`, `audio.js`, `input.js`, `ui.js`.
-- `web/assets/` - the PC game's own pre-built art and sound (made by `tools/export_assets.py`), so ships, planets and sounds are identical.
-- `web/game/data.json` - shop catalogue and ship numbers exported from the PC game (`tools/export_data.py`).
+- `render.js` - NextGine web renderer (HDR scene, 3-level bloom, filmic grade, vignette, grain, warp, 4K).
+- `game/` - the game, ported from the PC code: `camera.js` (engine3d), `entities.js`, `waves.js`, `fx.js`, `game.js`, `shop.js`, `audio.js`, `input.js`, `ui.js`.
+- `assets/` - the PC game's own pre-built art and sound (made by `tools/export_assets.py`), so ships, planets and sounds are identical.
+- `game/data.json` - shop catalogue and ship numbers exported from the PC game (`tools/export_data.py`).
 - `tests/sim_test.mjs` - plays the game with a bot and checks waves, bosses and scoring (`node tests/sim_test.mjs`).
 
 ## Status
@@ -26,7 +26,7 @@ Endless mode plays with all enemies, bosses, weapons and pickups. Still to port:
 
 
 ## Publishing
-Push the repository to GitHub and enable Pages (Settings → Pages → GitHub Actions). `.github/workflows/pages.yml` publishes `web/`.
+Push the repository to GitHub and enable Pages (Settings → Pages → GitHub Actions). `.github/workflows/pages.yml` publishes ``.
 
 ## What is in the game
 Story (22 missions, cockpit view, allies), Levels (600, boss every 10), Endless, online Co-op (free public MQTT relays over WebSocket,

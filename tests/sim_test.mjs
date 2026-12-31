@@ -1,9 +1,9 @@
 // Headless logic test: plays the game with a bot for a few simulated minutes and checks nothing breaks.
 import fs from "node:fs";
-import { GameScene } from "../web/game/game.js";
-import { setData, Boss } from "../web/game/entities.js";
-import { makeLoadout } from "../web/game/shop.js";
-const data = JSON.parse(fs.readFileSync(new URL("../web/game/data.json", import.meta.url)));
+import { GameScene } from "../game/game.js";
+import { setData, Boss } from "../game/entities.js";
+import { makeLoadout } from "../game/shop.js";
+const data = JSON.parse(fs.readFileSync(new URL("../game/data.json", import.meta.url)));
 setData(data);
 let sounds = {}; 
 const app = {

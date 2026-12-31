@@ -1,2 +1,2 @@
 #!/bin/sh
-cd "$(dirname "$0")/web" && echo "Open http://localhost:8080" && python3 -m http.server 8080
+cd "$(dirname "$0")" && echo "Open http://localhost:8080" && python3 -m http.server 8080

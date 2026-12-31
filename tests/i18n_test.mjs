@@ -1,6 +1,6 @@
 // Checks the translation table (every key resolves, placeholders survive, nothing crashes) and the accessibility colour maths.
-import { tr, setLanguage, language, CODES, _internals, available } from "../web/game/i18n.js";
-import { matrix, recolor, filterCss, ACCESS_DEFAULTS } from "../web/game/access.js";
+import { tr, setLanguage, language, CODES, _internals, available } from "../game/i18n.js";
+import { matrix, recolor, filterCss, ACCESS_DEFAULTS } from "../game/access.js";
 const { T, ORDER, EXTRA } = _internals; let n = 0;
 const fail = (m) => { throw new Error(m); };
 const all = { ...T, ...EXTRA };

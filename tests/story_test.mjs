@@ -1,13 +1,13 @@
 // Headless story-mode test: plays missions 1-22 with a god-mode bot and checks each one completes (or fails with a proper reason) without exceptions.
 import fs from "node:fs";
 const mem = {}; globalThis.addEventListener = globalThis.removeEventListener = () => {}; globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); } };
-const { GameScene } = await import("../web/game/game.js");
-const { setData } = await import("../web/game/entities.js");
-const { makeLoadout } = await import("../web/game/shop.js");
-const { Save } = await import("../web/game/menu.js");
-const { MissionEnd, StorySelect, Briefing } = await import("../web/game/storymenu.js");
-const { MISSIONS, STORY_MISSIONS, missionOpen, CAST, Director, storyRamp } = await import("../web/game/story.js");
-const data = JSON.parse(fs.readFileSync(new URL("../web/game/data.json", import.meta.url)));
+const { GameScene } = await import("../game/game.js");
+const { setData } = await import("../game/entities.js");
+const { makeLoadout } = await import("../game/shop.js");
+const { Save } = await import("../game/menu.js");
+const { MissionEnd, StorySelect, Briefing } = await import("../game/storymenu.js");
+const { MISSIONS, STORY_MISSIONS, missionOpen, CAST, Director, storyRamp } = await import("../game/story.js");
+const data = JSON.parse(fs.readFileSync(new URL("../game/data.json", import.meta.url)));
 setData(data);
 const sounds = {};
 function mkApp() {
