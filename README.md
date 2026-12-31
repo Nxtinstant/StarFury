@@ -7,7 +7,6 @@ The whole game in the browser. Phones get on-screen controls automatically, and 
 python -m http.server -d web 8080
 ```
 then open http://localhost:8080 . There is nothing to compile any more: the game and the renderer are JavaScript (WebGL2).
-(The old Rust crates `sf-core`, `nextgine-rs`, `sf-web` are kept for reference and are no longer used by the page.)
 
 ## Layout
 - `web/render.js` - NextGine web renderer (HDR scene, 3-level bloom, filmic grade, vignette, grain, warp, 4K).
