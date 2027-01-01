@@ -417,7 +417,7 @@ export class Renderer {
   setMsaa(on) { if (this.msaa !== on) { this.msaa = on; this._targets(); } }
   setScale(s) { if (Math.abs(s - this.scale) > 0.01) { this.scale = s; this._targets(); } }
   /** Follow the window: the picture takes the shape of the browser tab (wider tabs show more of the scene, no black bars). */
-  resize(cssW, cssH, dpr = window.devicePixelRatio || 1) {
+  resize(cssW, cssH, dpr = Math.min(window.devicePixelRatio || 1, matchMedia("(pointer: coarse)").matches ? 1.5 : 2)) {     // phones have 3x screens: drawing every one of those pixels is what makes them slow
     const pw = Math.max(1, Math.round(cssW * dpr)), ph = Math.max(1, Math.round(cssH * dpr));
     if (this.canvas.width !== pw || this.canvas.height !== ph) { this.canvas.width = pw; this.canvas.height = ph; }
     const want = Math.max(960, Math.min(2560, Math.round(LH * cssW / Math.max(1, cssH))));

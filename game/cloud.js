@@ -114,3 +114,12 @@ class Cloud {
 }
 
 export const cloud = new Cloud();
+
+/** Watches the site for a newer build. The menu reloads by itself a moment after one appears (never in the middle of a flight). */
+export const updater = {
+  known: null, ready: false,
+  async check() {
+    try { const r = await fetch("version.json?_=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const v = (await r.json()).v; if (this.known === null) this.known = v; else if (v !== this.known) this.ready = true; } catch (_) {}
+  },
+  start() { this.check(); setInterval(() => this.check(), 45000); document.addEventListener("visibilitychange", () => { if (!document.hidden) this.check(); }); },
+};

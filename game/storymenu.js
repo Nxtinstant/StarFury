@@ -1,7 +1,7 @@
 // Story mode screens (port of StoryMenuScene / MissionEndScene in starfury/scenes.py): mission list, mission briefing, mission result.
 // Exports app-level helpers too, so the main menu only needs `new StorySelect(app)` (see startMission / openStory).
 import { LW, LH } from "../render.js";
-import { drawText, rgb } from "./ui.js";
+import { drawText, rgb, panel, heading } from "./ui.js";
 import * as C from "./config.js";
 import { R } from "./registry.js";
 import { makeLoadout } from "./shop.js";
@@ -47,12 +47,12 @@ export class StorySelect {
   drawHud(g) {
     g.clearRect(0, 0, LW, LH); g.fillStyle = "rgba(0,0,12,.55)"; g.fillRect(0, 0, LW, LH);
     const a = this.app, p = a.pointer, sv = a.save.d, first = this.first, x0 = (LW - 980) / 2;
-    drawText(g, "STORY MODE", LW / 2, 40, 70, C.CYAN, "center");
+    heading(g, "STORY MODE", LW / 2, 8, 64);
     for (let i = first; i <= Math.min(STORY_MISSIONS, first + 7); i++) {
       const m = MISSIONS[i - 1], y = 120 + (i - first) * 62, open = this.isOpen(i), sel = i === this.sel, col = sel ? C.YELLOW : open ? C.WHITE : [110, 110, 140], done = i <= sv.story;
       const over = p.x >= x0 && p.x <= x0 + 980 && p.y >= y - 4 && p.y <= y + 50;
       if (over && p.moved && this.sel !== i) { this.sel = i; a.audio.play("move", 0.4); }
-      if (sel) { g.fillStyle = "rgba(30,24,10,.65)"; g.strokeStyle = rgb(C.YELLOW); g.lineWidth = 2; g.beginPath(); g.roundRect(x0, y - 4, 980, 54, 10); g.fill(); g.stroke(); }
+      if (sel) panel(g, x0, y - 4, 980, 54, 12, rgb(C.YELLOW, .9), 0.9); else panel(g, x0, y - 4, 980, 54, 12, "rgba(120,150,240,.2)", 0.5);
       drawText(g, String(i).padStart(2, "0"), x0 + 30, y + 6, 34, col); drawText(g, open ? m.name : "LOCKED", x0 + 100, y + 6, 34, col); drawText(g, open ? m.place : "", x0 + 570, y + 12, 24, C.GREY);
       if (done) drawText(g, `PASSED  ${(sv.story_best[String(i)] || 0).toLocaleString("en-US")}`, x0 + 950, y + 12, 22, C.GREEN, "topright");
       if (over && p.clicked) { this.sel = i; this.launch(i); }
@@ -78,7 +78,7 @@ export class Briefing {
   draw() { this.st.draw(0, 14); }
   drawHud(g) {
     g.clearRect(0, 0, LW, LH); g.fillStyle = "rgba(0,0,12,.55)"; g.fillRect(0, 0, LW, LH); const a = this.app, p = a.pointer, m = MISSIONS[this.n - 1], best = a.save.d.story_best?.[String(this.n)] || 0;
-    drawText(g, `MISSION ${this.n}`, LW / 2, 130, 34, C.GREY, "center"); drawText(g, m.name, LW / 2, 210, 96, C.YELLOW, "center"); drawText(g, m.place.toUpperCase(), LW / 2, 290, 30, C.CYAN, "center");
+    panel(g, LW / 2 - 520, 90, 1040, 560, 26); drawText(g, `MISSION ${this.n}`, LW / 2, 150, 34, C.GREY, "center"); drawText(g, m.name, LW / 2, 210, 96, C.YELLOW, "center"); drawText(g, m.place.toUpperCase(), LW / 2, 290, 30, C.CYAN, "center");
     drawText(g, m.brief, LW / 2, 370, 28, C.WHITE, "center", 1, "ui"); if (best) drawText(g, `BEST ${best.toLocaleString("en-US")}`, LW / 2, 420, 26, C.PINK, "center");
     if (btn(g, p, "LAUNCH", LW / 2 - 160, 480, 320, 58, true, true)) this.go(); if (btn(g, p, "BACK", LW / 2 - 160, 556, 320, 58)) this.back(); p.clicked = false;
   }

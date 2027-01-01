@@ -3,7 +3,7 @@
 
 import { App } from "./game/app.js";
 import { look } from "./game/ui.js";
-import { cloud } from "./game/cloud.js";
+import { cloud, updater } from "./game/cloud.js";
 
 const W = 1280, H = 720;
 const canvas = document.getElementById("game");
@@ -112,7 +112,7 @@ try {
   await ready;
   intro.style.display = "none";
   const who = cloud.user; window.pilot = who ? { id: who.id, name: who.name } : null;
-  app.profile(); app.menu(); cloud.start(() => { const s = app.scene; return s && s.mode ? (s.role ? "coop" : s.mode) : "menu"; });
+  app.profile(); app.menu(); updater.start(); cloud.start(() => { const s = app.scene; return s && s.mode ? (s.role ? "coop" : s.mode) : "menu"; });
   const frame = (now) => { app.frame(now); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
 } catch (e) {

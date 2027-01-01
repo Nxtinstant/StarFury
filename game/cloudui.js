@@ -2,7 +2,7 @@
 import { LW, LH } from "../render.js";
 import { drawText, measure, rgb, panel, heading } from "./ui.js";
 import * as C from "./config.js";
-import { cloud } from "./cloud.js";
+import { cloud, updater } from "./cloud.js";
 import { Stage, btn, MainMenu } from "./menu.js";
 
 export class LeaderboardScreen {
@@ -56,6 +56,11 @@ export function overlays(app, g, dt) {
     else if (o.op) applyOp(app, o.op);
   }
   const n = a.notes[0]; if (n) { n.t -= dt; const w = Math.min(LW - 160, measure(g, n.text, 26) + 80), al = Math.min(1, n.t / 0.5, (9 - n.t) / 0.4 + 0.01); g.save(); g.globalAlpha = Math.max(0, Math.min(1, al)); panel(g, LW / 2 - w / 2, LH - 190, w, 60, 14, "rgba(255,220,60,.6)", 0.92); drawText(g, n.text, LW / 2, LH - 160, 26, C.YELLOW, "center"); g.restore(); if (n.t <= 0) a.notes.shift(); }
+  if (updater.ready) {
+    const idle = !(a.scene && a.scene.player);       // menus only, never a flight
+    a.upT = (a.upT || 0) + dt; g.save(); panel(g, LW / 2 - 230, 18, 460, 50, 14, "rgba(120,255,160,.6)", 0.92); drawText(g, idle ? "NEW UPDATE - RELOADING..." : "NEW UPDATE - RELOADS AFTER THIS RUN", LW / 2, 43, 24, C.GREEN, "center"); g.restore();
+    if (idle && a.upT > 1.5) { try { location.reload(); } catch (_) {} }
+  }
   const kick = cloud.kick, m = cloud.maintenance();
   if (kick !== null || m) {
     g.fillStyle = "rgba(0,0,10,.9)"; g.fillRect(0, 0, LW, LH); panel(g, LW / 2 - 380, 200, 760, 300, 22, kick !== null ? "rgba(255,60,90,.6)" : "rgba(255,220,60,.6)");

@@ -24,7 +24,7 @@ export class App {
   }
   async load(progress = () => {}) {
     const [data] = await Promise.all([fetch("game/data.json").then((r) => r.json()), loadFonts(), this.rd.loadArt("assets/art/", progress), this.rd.loadMeshes()]);
-    this.rd.scale = Math.min(1.5, this.rd.maxScale || 1); this.rd._targets(); this.data = data; setData(data); this.loadout = makeLoadout(data); this.cam.buildFg(); await this.cam.need("earth"); this.cam.goto("earth", true);
+    const phone = matchMedia("(pointer: coarse)").matches; this.rd.msaa = phone ? false : this.rd.msaa; this.rd.scale = phone ? 1 : Math.min(1.5, this.rd.maxScale || 1); this.rd._targets(); this.data = data; setData(data); this.loadout = makeLoadout(data); this.cam.buildFg(); await this.cam.need("earth"); this.cam.goto("earth", true);
   }
   syncBackground(wave, instant = false) {
     const key = C.STAGES[C.stageForWave(wave)][1], next = C.STAGES[C.stageForWave(wave + 2)][1];

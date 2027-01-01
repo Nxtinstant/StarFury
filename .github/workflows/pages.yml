@@ -1,4 +1,4 @@
-# Publishes the web/ folder to GitHub Pages on every push to main. No build step is needed.
+# Publishes the repository root to GitHub Pages on every push to main. No build step is needed.
 name: Deploy to GitHub Pages
 on:
   push:
@@ -19,6 +19,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Stamp the build so open games notice the update
+        run: echo "{\"v\":\"${GITHUB_SHA}\",\"t\":$(date +%s)}" > version.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

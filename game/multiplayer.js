@@ -1,6 +1,6 @@
 // Online co-op: the host runs the whole battle, the guest sends its controls and draws what the host describes (about 14 times a second).
 import { LW, LH } from "../render.js";
-import { drawText, rgb } from "./ui.js";
+import { drawText, rgb, panel, heading } from "./ui.js";
 import * as C from "./config.js";
 import { Player, Boss } from "./entities.js";
 import { GameScene } from "./game.js";
@@ -122,7 +122,7 @@ class Base {
   update(dt) { this.st.update(dt); this.keys(this.app.input.pressed.splice(0)); }
   keys() {}
   draw() { this.st.draw(-8, 0.5); }
-  head(g, t, sub) { g.clearRect(0, 0, LW, LH); drawText(g, t, LW / 2, 50, 90, C.CYAN, "center"); if (sub) drawText(g, sub, LW / 2, 130, 26, C.GREY, "center"); }
+  head(g, t, sub) { g.clearRect(0, 0, LW, LH); g.fillStyle = "rgba(0,0,12,.4)"; g.fillRect(0, 0, LW, LH); heading(g, t, LW / 2, 16, 76); if (sub) drawText(g, sub, LW / 2, 116, 26, C.GREY, "center"); }
 }
 
 export class MultiplayerMenu extends Base {
@@ -134,10 +134,10 @@ export class MultiplayerMenu extends Base {
   }
   drawHud(g) {
     const p = this.app.pointer; this.head(g, "CO-OP ONLINE", "Two pilots, one battle. Play with a friend anywhere.");
-    const x = LW / 2 - 200;
-    if (btn(g, p, "HOST A GAME", x, 270, 400, 60)) this.app.scene = new HostLobby(this.app);
-    if (btn(g, p, "JOIN WITH A CODE", x, 350, 400, 60)) this.join();
-    if (btn(g, p, "BACK", x, 450, 400, 54)) this.app.scene = new MainMenu(this.app);
+    const x = LW / 2 - 200; panel(g, x - 40, 230, 480, 320, 22);
+    if (btn(g, p, "HOST A GAME", x, 262, 400, 64)) this.app.scene = new HostLobby(this.app);
+    if (btn(g, p, "JOIN WITH A CODE", x, 346, 400, 64)) this.join();
+    if (btn(g, p, "BACK", x, 446, 400, 56)) this.app.scene = new MainMenu(this.app);
     if (this.note) drawText(g, this.note, LW / 2, 540, 24, C.RED, "center");
     drawText(g, "Needs an internet connection. No account or setup.", LW / 2, LH - 60, 20, C.GREY, "center", 1, "small"); p.clicked = false;
   }
@@ -153,7 +153,7 @@ export class HostLobby extends Base {
   begin() { this.link.onmsg = () => {}; this.app.loadout = this.app.loadout; this.app.scene = new CoopHost(this.app, this.link, this.mateInfo.lo); }
   drawHud(g) {
     const p = this.app.pointer, l = this.link; this.head(g, "HOST A GAME", "Give this code to your friend");
-    drawText(g, this.code.split("").join(" "), LW / 2, 220, 130, C.YELLOW, "center");
+    panel(g, LW / 2 - 330, 170, 660, 140, 22, "rgba(255,220,60,.5)"); drawText(g, this.code.split("").join(" "), LW / 2, 242, 120, C.YELLOW, "center");
     const st = l.state === "ready" ? (this.mateInfo ? `${(this.mateInfo.name || "Pilot").toUpperCase()} HAS JOINED` : "WAITING FOR YOUR FRIEND...") : l.state === "failed" ? "COULD NOT REACH THE ONLINE RELAY. CHECK YOUR CONNECTION." : "CONNECTING...";
     drawText(g, st, LW / 2, 380, 34, this.mateInfo ? C.GREEN : l.state === "failed" ? C.RED : C.WHITE, "center");
     if (l.state === "ready") drawText(g, `Connected via ${friendly(l)}`, LW / 2, 430, 20, C.GREY, "center", 1, "small");
@@ -190,7 +190,7 @@ export class CoopEnd extends Base {
   }
   keys(k) { if (k.includes("Enter") || k.includes("Escape")) this.app.menu(); }
   drawHud(g) {
-    const p = this.app.pointer; this.head(g, "MISSION OVER"); drawText(g, `TEAM SCORE ${this.score.toLocaleString("en-US")}`, LW / 2, 220, 56, C.CYAN, "center");
+    const p = this.app.pointer; this.head(g, "MISSION OVER"); panel(g, LW / 2 - 400, 180, 800, 290, 22); drawText(g, `TEAM SCORE ${this.score.toLocaleString("en-US")}`, LW / 2, 220, 56, C.CYAN, "center");
     drawText(g, `WAVE ${this.wave}    +${this.earned} CREDITS    BEST ${(this.app.save.d.coopBest || 0).toLocaleString("en-US")}`, LW / 2, 300, 28, C.PURPLE, "center");
     if (btn(g, p, "MAIN MENU", LW / 2 - 150, 400, 300, 58)) this.app.menu(); p.clicked = false;
   }
