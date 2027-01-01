@@ -2,15 +2,12 @@
 import { LW, LH } from "../render.js";
 import { drawText, rgb } from "./ui.js";
 import * as C from "./config.js";
-import { Player, Drone, Fighter, Interceptor, Bomber, Sniper, Asteroid, Comet, Boss, Pickup, EnemyBullet, PlayerBullet } from "./entities.js";
+import { Player, Boss } from "./entities.js";
 import { GameScene } from "./game.js";
 import { Stage, btn, MainMenu } from "./menu.js";
 import { Link, newCode, cleanCode, ALPHABET, CODE_LEN } from "./net.js";
+import { Encoder, Decoder, PathBuffer, LISTS } from "./netsync.js";
 
-const CLASSES = { Drone, Fighter, Interceptor, Bomber, Sniper, Asteroid, Comet, Boss, Pickup, EnemyBullet, PlayerBullet };
-const LISTS = ["enemies", "ebullets", "pbullets", "pickups"];
-const EXTRA = { PlayerBullet: ["width", "col"], EnemyBullet: ["color", "homing", "speed", "size"], Drone: ["mode"], Sniper: ["charge", "lock"], Asteroid: ["idx", "scale"], Comet: ["idx", "scale", "tail"],
-  Boss: ["model", "hp", "maxHp", "name", "phase", "charge", "blinkT", "shiftT"], Pickup: ["kind"] };
 const q = (v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v);
 const SOUNDS = new Set(["laser", "hit", "explosion", "big_explosion", "bomb", "pickup", "powerup", "hurt", "combo0", "alarm", "enemy_laser", "warn", "wave"]);
 const playerRow = (p) => [q(p.x), q(p.y), q(p.z), q(p.vx), q(p.vy), q(p.rot[0]), q(p.rot[2]), Math.round(p.hp), Math.round(p.maxHp), p.alive ? 1 : 0, q(p.flash), p.bombs, p.power, q(p.inv)];
@@ -31,12 +28,13 @@ const Mixin = (Base) => class extends Base {
     if (!this.player.alive && this.mate.alive) drawText(g, "YOU ARE DOWN - YOUR PARTNER IS STILL FIGHTING", LW / 2, 200, 28, C.RED, "center");
     if (this.lost) drawText(g, "CONNECTION LOST", LW / 2, 140, 40, C.RED, "center");
   }
+  touchPause() { if (typeof confirm === "function" && !confirm("Leave the co-op game?")) return; if (this.role === "h") this.finish(); else { try { this.link.send({ t: "bye" }); } catch (_) {} this.finish({ score: this.score, wave: this.stub.wave }); } }
   leave() { try { this.link.send({ t: "bye" }); } catch (_) {} setTimeout(() => this.link.close(), 150); this.audio.stopMusic(); }
 };
 
 export class CoopHost extends Mixin(GameScene) {
   constructor(app, link, mateLo) {
-    super(app, link, mateLo); this.role = "h"; this.in = { mx: 0, my: 0, f: 0, b: 0 }; this.bombSeen = 0; this.seq = 0; this.sendT = 0; this.ev = []; this.noteT = 0;
+    super(app, link, mateLo); this.role = "h"; this.in = { mx: 0, my: 0, f: 0, b: 0 }; this.bombSeen = 0; this.seq = 0; this.sendT = 0; this.enc = new Encoder(); this.ev = []; this.noteT = 0;
     link.onmsg = (m) => { if (m.t === "i") this.in = m; else if (m.t === "bye") { this.mate.alive = false; this.mate.hp = 0; this.toast("PARTNER LEFT", C.RED); this.gone = true; } };
     this.realPlay = app.audio.play.bind(app.audio); this.n = 0; const self = this;
     app.audio.play = (name, ...a) => { self.realPlay(name, ...a); if (SOUNDS.has(name) && self.ev.length < 14) self.ev.push(["a", name, a[0] ?? 1, a[1] ?? 0]); };
@@ -63,7 +61,7 @@ export class CoopHost extends Mixin(GameScene) {
     const m = this.mate, i = this.in;
     if (m.alive) { m.update(dt, this, [i.mx || 0, i.my || 0], !!i.f); if ((i.b | 0) > this.bombSeen) { this.bombSeen = i.b; this.mateBomb(); } }
     super.update(dt); this.mateCollide();
-    this.sendT -= dt; if (this.sendT <= 0) { this.sendT = 1 / 14; this.snapshot(); }
+    this.sendT -= dt; if (this.sendT <= 0) { this.sendT = 1 / 20; this.snapshot(); }
     if (this.over) this.finish();
   }
   mateCollide() {
@@ -75,11 +73,8 @@ export class CoopHost extends Mixin(GameScene) {
     }
   }
   snapshot() {
-    const o = { t: "s", n: ++this.seq, sc: this.score, st: this.streak, ct: q(this.comboT), w: this.waves.wave, wb: this.waves.banner || null, wt: q(this.waves.timer || 0), pl: [playerRow(this.player), playerRow(this.mate)], ev: this.ev.splice(0) };
-    for (const [li, name] of LISTS.entries()) o[name[0] + li] = this[name].filter((e) => e.alive).slice(0, 220).map((e) => {
-      const cn = e.constructor.name, row = [cn, q(e.x), q(e.y), q(e.z), q(e.vx), q(e.vy), q(e.vz), q(e.rot[0]), q(e.rot[1]), q(e.rot[2]), q(e.flash), q(e.age), q(e.radius)];
-      for (const k of EXTRA[cn] || []) row.push(Array.isArray(e[k]) ? e[k].map(q) : q(e[k])); return row;
-    });
+    const now = performance.now() / 1000;
+    const o = { t: "s", n: ++this.seq, ts: q(now), sc: this.score, st: this.streak, ct: q(this.comboT), w: this.waves.wave, wb: this.waves.banner || null, wt: q(this.waves.timer || 0), pl: [playerRow(this.player), playerRow(this.mate)], ev: this.ev.splice(0), ...this.enc.snapshot(this, now) };
     this.link.send(o);
   }
   finish() { if (this.done) return; this.done = true; this.app.audio.play = this.realPlay; this.link.send({ t: "over", score: this.score, wave: this.waves.wave }); this.app.finishRun(this); this.leave(); this.app.scene = new CoopEnd(this.app, this.score, this.waves.wave, this.app.save.d.coopBest); }
@@ -87,19 +82,15 @@ export class CoopHost extends Mixin(GameScene) {
 
 export class CoopGuest extends Mixin(GameScene) {
   constructor(app, link, hostLo) {
-    super(app, link, hostLo); this.role = "g"; this.mate.x = -3; this.player.x = 3; this.snap = null; this.sendT = 0; this.bombN = 0; this.stub = { wave: 1, banner: null, timer: 0, state: "run", progress: 0, update() {} }; this.waves = this.stub;
+    super(app, link, hostLo); this.role = "g"; this.mate.x = -3; this.player.x = 3; this.dec = new Decoder(); this.path = new PathBuffer(); this.snap = null; this.sendT = 0; this.bombN = 0; this.stub = { wave: 1, banner: null, timer: 0, state: "run", progress: 0, update() {} }; this.waves = this.stub;
     this.audio.stopMusic(); this.audio.startMusic(); this.last = performance.now(); this.paid = true;
     link.onmsg = (m) => { if (m.t === "s") this.apply(m); else if (m.t === "over") { this.finish(m); } else if (m.t === "bye") { this.finish({ score: this.score, wave: this.stub.wave }); } };
   }
   apply(m) {
     if (m.n < (this.lastSeq || 0)) return; this.lastSeq = m.n; this.score = m.sc; this.streak = m.st; this.comboT = m.ct; this.stub.wave = m.w; this.stub.banner = m.wb; this.stub.timer = m.wt;
-    const p = this.player, row = m.pl[1]; const hx = row[0], hy = row[1]; readRowSoft(p, row, hx, hy); readRow(this.mate, m.pl[0]);
+    const mr0 = m.pl[0], p = this.player, row = m.pl[1]; const hx = row[0], hy = row[1]; readRowSoft(p, row, hx, hy); readRow(this.mate, mr0);
     if (!p.alive && this.deadT === null) { this.fx.burst(p.pos, 40, 26, C.CYAN, 0.4); }
-    for (const [li, name] of LISTS.entries()) this[name] = (m[name[0] + li] || []).map((r) => {
-      const cls = CLASSES[r[0]]; if (!cls) return null; const e = Object.create(cls.prototype);
-      Object.assign(e, { x: r[1], y: r[2], z: r[3], vx: r[4], vy: r[5], vz: r[6], rot: [r[7], r[8], r[9]], spin: [0, 0, 0], flash: r[10], age: r[11], radius: r[12], alive: true, scale: 1, hp: 1, hitIds: new Set(), prevZ: r[3] });
-      (EXTRA[r[0]] || []).forEach((k, i) => { e[k] = r[13 + i]; }); if (r[0] === "Asteroid" || r[0] === "Comet") e.radius = r[12]; return e;
-    }).filter(Boolean);
+    this.dec.apply(this, m); const mr = m.pl[0]; this.path.add(performance.now() / 1000, mr[0], mr[1], mr[3], mr[4], m.ts);
     for (const ev of m.ev) {
       if (ev[0] === "b") this.boom(ev[1], ev[2]); else if (ev[0] === "t") this.toasts.push([ev[1], ev[2], 2.2, 2.2]); else if (ev[0] === "a") this.audio.play(ev[1], ev[2], ev[3]);
     }
@@ -110,7 +101,8 @@ export class CoopGuest extends Mixin(GameScene) {
     for (const ev of inp.events()) if (ev === "bomb") this.bombN++;
     if (p.alive) p.update(dt, this, mv, false); else { p.vx = p.vy = 0; }
     this.mate.age += dt; this.mate.inv = Math.max(0, this.mate.inv - dt); this.mate.flash = Math.max(0, this.mate.flash - dt * 6);
-    for (const name of LISTS) for (const e of this[name]) { e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; e.age += dt; e.flash = Math.max(0, e.flash - dt * 6); }
+    this.dec.advance(dt); for (const name of LISTS) if (this[name].some((e) => !e.alive)) this[name] = this[name].filter((e) => e.alive);
+    const mp = this.path.get(performance.now() / 1000); if (mp) { this.mate.x = mp[0]; this.mate.y = mp[1]; }
     if (this.stub.timer > 0) this.stub.timer -= dt;
     this.sendT -= dt; if (this.sendT <= 0) { this.sendT = 1 / 20; this.link.send({ t: "i", mx: q(mv[0]), my: q(mv[1]), f: inp.firing() && p.alive ? 1 : 0, b: this.bombN }); }
     this.updateFx(dt); this.syncBg();

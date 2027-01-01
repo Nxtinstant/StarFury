@@ -4,7 +4,7 @@ import { Player, Asteroid, Boss, Comet, Fighter, EnemyBullet, Pickup, PICKUP_STY
 import { Particles, Explosion, Shockwave, Debris, Shake, Popups } from "./fx.js";
 import { WaveManager } from "./waves.js";
 import { uniform, clamp } from "./util.js";
-import { drawText, bar, measure, rgb } from "./ui.js";
+import { drawText, bar, measure, rgb, panel } from "./ui.js";
 import { LW, LH } from "../render.js";
 import { Director, NullWaves, storyRamp, completeMission } from "./story.js";
 import { Cockpit } from "./cockpit.js";
@@ -232,18 +232,19 @@ export class GameScene {
   }
   hud(g) {
     const p = this.player, d = (t, x, y, sz, col, an) => drawText(g, t, x, y, sz, col, an);
-    d("SCORE", 28, 20, 22, C.GREY); d(this.score.toLocaleString("en-US"), 28, 38, 52, C.CYAN);
-    if (this.mult > 1) { d(`COMBO x${this.mult}`, 30, 96, 32, C.YELLOW); bar(g, 30, 128, 150, 8, this.comboT / 2.5, C.YELLOW); }
-    d("BEST", LW - 28, 20, 22, C.GREY, "topright"); d(Math.max(this.score, this.mode === "levels" ? (this.app.save.d.levelBest[this.level] || 0) : (this.app.best || 0)).toLocaleString("en-US"), LW - 28, 38, 40, C.PINK, "topright");
-    d(this.mode === "levels" ? `LEVEL ${this.level}` : `WAVE ${this.waves.wave}`, LW / 2, 22, 28, C.PURPLE, "midtop");
-    if (this.mode === "levels" && !this.boss()) bar(g, LW / 2 - 170, 62, 340, 8, this.waves.progress, C.PURPLE);
-    const boss = this.boss(); if (boss) this.bossBar(g, boss, LW / 2, 58, 560, 18);
-    const y0 = LH - 78; d("HULL", 28, y0, 22, C.GREY);
-    bar(g, 28, LH - 54, 320, 20, p.hp / p.maxHp, p.hp > 50 ? C.GREEN : p.hp > 25 ? C.YELLOW : C.RED);
-    const bx = 28 + 320 + 40, n = Math.max(5, p.lo.bombs + 2), step = 22, k = 9; d("BOMBS", bx, y0, 22, C.GREY);
+    panel(g, 14, 10, 300, 92, 16); d("SCORE", 30, 18, 22, C.GREY); d(this.score.toLocaleString("en-US"), 30, 40, 52, C.CYAN);
+    if (this.mult > 1) { panel(g, 14, 110, 220, 56, 14, "rgba(255,220,60,.5)"); d(`COMBO x${this.mult}`, 28, 114, 28, C.YELLOW); bar(g, 28, 148, 190, 8, this.comboT / 2.5, C.YELLOW); }
+    panel(g, LW - 234, 10, 220, 92, 16); d("BEST", LW - 30, 18, 22, C.GREY, "topright"); d(Math.max(this.score, this.mode === "levels" ? (this.app.save.d.levelBest[this.level] || 0) : (this.app.best || 0)).toLocaleString("en-US"), LW - 30, 44, 40, C.PINK, "topright");
+    const boss = this.boss(), wl = this.mode === "levels" ? `LEVEL ${this.level}` : `WAVE ${this.waves.wave}`, ww = Math.max(190, measure(g, wl, 28) + 50);
+    if (!boss) { panel(g, LW / 2 - ww / 2, 10, ww, this.mode === "levels" ? 66 : 50, 16, "rgba(170,110,255,.5)"); d(wl, LW / 2, 17, 28, C.PURPLE, "midtop"); if (this.mode === "levels") bar(g, LW / 2 - ww / 2 + 22, 54, ww - 44, 8, this.waves.progress, C.PURPLE); }
+    else { d(wl, LW / 2, 14, 22, C.PURPLE, "midtop"); this.bossBar(g, boss, LW / 2, 58, 560, 18); }
+    const n = Math.max(5, p.lo.bombs + 2), step = 22, k = 9, bx = 28 + 320 + 36, wx = bx + Math.max(measure(g, "BOMBS", 22), k + (n - 1) * step + k) + 40, pw = wx + 3 * 30 + 14 - 14, y0 = LH - 88;
+    panel(g, 14, y0 - 10, pw, 90, 16);
+    d("HULL", 30, y0, 22, C.GREY); bar(g, 30, LH - 54, 320, 22, p.hp / p.maxHp, p.hp > 50 ? C.GREEN : p.hp > 25 ? C.YELLOW : C.RED); d(`${Math.max(0, Math.ceil(p.hp))}`, 190, LH - 43, 19, C.WHITE, "center");
+    d("BOMBS", bx, y0, 22, C.GREY);
     for (let i = 0; i < n; i++) { const x = bx + k + i * step, y = LH - 40; g.fillStyle = rgb(i < p.bombs ? C.PINK : [50, 30, 70]); g.beginPath(); g.moveTo(x, y - k); g.lineTo(x + k - 1, y); g.lineTo(x, y + k); g.lineTo(x - k + 1, y); g.closePath(); g.fill(); }
-    const wx = bx + Math.max(measure(g, "BOMBS", 22), k + (n - 1) * step + k) + 44; d("WEAPON", wx, y0, 22, C.GREY);
-    for (let i = 0; i < 3; i++) { g.fillStyle = rgb(i < p.power ? C.YELLOW : [50, 40, 30]); g.beginPath(); g.roundRect(wx + 2 + i * 30, LH - 52, 22, 20, 3); g.fill(); }
+    d("WEAPON", wx, y0, 22, C.GREY);
+    for (let i = 0; i < 3; i++) { g.fillStyle = rgb(i < p.power ? C.YELLOW : [50, 40, 30]); g.beginPath(); g.roundRect(wx + 2 + i * 30, LH - 52, 22, 20, 4); g.fill(); }
     if (this.app.settings.show_fps) d(`${this.app.fps.toFixed(0)} FPS`, LW - 20, LH - 20, 22, C.GREY, "bottomright");
   }
   bossBar(g, boss, cx, y, w, h) {

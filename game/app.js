@@ -50,11 +50,17 @@ export class App {
     addEventListener("pointermove", (e) => { [p.x, p.y] = rd.toLogical(e.clientX, e.clientY); p.moved = true; });
     addEventListener("pointerdown", (e) => { [p.x, p.y] = rd.toLogical(e.clientX, e.clientY); p.clicked = true; });
   }
+  /** The phone's on-screen controls and pause button belong to the flight only (not menus, not while paused or after the run ends). */
+  chrome(s) {
+    const sub = !!s && !(s instanceof GameScene) && !(s instanceof MainMenu); if (sub !== this._sub) { this._sub = sub; document.body.classList.toggle("sub", sub); }
+    const on = !!(s instanceof GameScene && !s.paused && !s.over && s.deadT == null); if (on === this._chrome) return; this._chrome = on; document.body.classList.toggle("playing", on);
+    if (!on) { const t = this.input.touch; t.x = t.y = 0; t.fire = false; document.getElementById("fire")?.classList.remove("on"); const k = document.getElementById("knob"); if (k) k.style.transform = ""; }
+  }
   /** One frame: update the game, draw the scene, lay the HUD on top, then glow + grade + scale to the window. */
   frame(now) {
     const dt = Math.min(0.1, (now - (this.last || now)) / 1000); this.last = now;
     this.fpsAcc += dt; this.fpsN++; if (this.fpsAcc > 0.5) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; }
-    if (this.autoQuality !== false) this.adapt(dt); const s = this.scene, rd = this.rd;
+    if (this.autoQuality !== false) this.adapt(dt); const s = this.scene, rd = this.rd; this.chrome(s);
     if (s) {
       s.update(dt); rd.begin(); s.draw(this.hud); this.cam.render(); s.drawHud(this.hud);
       if (s.paused && s.drawHud && s instanceof GameScene) pauseMenu(this, this.hud, s);

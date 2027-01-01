@@ -2,7 +2,7 @@
 import { WHITE } from "./config.js";
 import { tr, fontOverride } from "./i18n.js";
 // Accessibility hooks (set by access.js): text size multiplier and a dark edge round every letter (high contrast).
-export const look = { textScale: 1, outline: false };
+export const look = { textScale: 1, outline: false, touch: false };
 const FAMILY = { display: "SFAnton", ui: "SFFiraSemi", small: "SFFiraMed" };
 export async function loadFonts(base = "assets/fonts/") {
   const files = [["SFAnton", "Anton-Regular.ttf"], ["SFFiraSemi", "FiraSans-SemiBold.ttf"], ["SFFiraMed", "FiraSans-Medium.ttf"]];
@@ -10,7 +10,7 @@ export async function loadFonts(base = "assets/fonts/") {
 }
 export const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 export const font = (size, style = "ui") => `${style === "display" ? Math.trunc(size * 0.92) : size}px ${FAMILY[style]}, ${fontOverride() || "system-ui, sans-serif"}`;   // Hindi: Latin letters keep the game fonts, Devanagari comes from the fallback stack
-const sz = (size) => (size >= 60 ? size : size * look.textScale);       // big titles keep their size so they never overflow the screen
+const sz = (size) => (size >= 60 ? size : (look.touch && size < 28 ? Math.max(size * 1.22, 20) : size) * look.textScale);       // big titles keep their size so they never overflow the screen
 const ANCHOR = { topleft: ["left", "top"], topright: ["right", "top"], midtop: ["center", "top"], center: ["center", "middle"], bottomright: ["right", "bottom"], bottomleft: ["left", "bottom"], midbottom: ["center", "bottom"] };
 export function drawText(g, text, x, y, size = 32, color = WHITE, anchor = "topleft", alpha = 1, style = null) {
   style = style || (size >= 38 ? "display" : "ui"); const [h, v] = ANCHOR[anchor]; const t = tr(String(text));
@@ -26,3 +26,10 @@ export function bar(g, x, y, w, h, frac, color, back = [30, 24, 56]) {
   if (frac > 0) { const fw = Math.max(2 * r, Math.trunc(w * frac)); g.fillStyle = rgb(color); rr(g, x, y, fw, h, r); g.fill(); g.fillStyle = "rgba(255,255,255,.27)"; rr(g, x, y + 2, fw, Math.max(1, Math.trunc(h / 3)), r); g.fill(); }
   g.strokeStyle = rgb(color); g.lineWidth = 2; rr(g, x + 1, y + 1, w - 2, h - 2, r); g.stroke(); g.restore();
 }
+
+/** Glass panel used by the menus and the in-game HUD. */
+export const panel = (g, x, y, w, h, r = 14, edge = "rgba(120,150,240,.38)", a = 0.78) => {
+  g.save(); const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, `rgba(26,38,86,${a})`); gr.addColorStop(1, `rgba(7,11,32,${a})`);
+  g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); g.strokeStyle = edge; g.lineWidth = 1.5; g.stroke();
+  g.strokeStyle = "rgba(255,255,255,.10)"; g.beginPath(); g.moveTo(x + r, y + 1.5); g.lineTo(x + w - r, y + 1.5); g.stroke(); g.restore();
+};

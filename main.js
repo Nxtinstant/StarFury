@@ -2,6 +2,7 @@
 // The game itself is Rust (sf-web, compiled to WebAssembly); this file only gathers input and shows the picture.
 
 import { App } from "./game/app.js";
+import { look } from "./game/ui.js";
 
 const W = 1280, H = 720;
 const canvas = document.getElementById("game");
@@ -13,7 +14,7 @@ const err = document.getElementById("err");
 // ---- phone / tablet detection: a touch screen with no precise pointer gets the on-screen controls
 const isTouch = () => matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 && !matchMedia("(pointer: fine)").matches;
 function layout() {
-  document.body.classList.toggle("touch", isTouch());
+  document.body.classList.toggle("touch", isTouch()); look.touch = isTouch();
   document.body.classList.toggle("portrait", innerHeight > innerWidth);
   const k = Math.min(innerWidth / W, innerHeight / H);                    // letterbox: always the whole picture, any screen
   intro.style.width = Math.floor(W * k) + "px";
@@ -22,6 +23,7 @@ function layout() {
 }
 addEventListener("resize", layout);
 addEventListener("orientationchange", layout);
+window.visualViewport?.addEventListener("resize", layout);
 matchMedia("(pointer: coarse)").addEventListener?.("change", layout);
 layout();
 
@@ -64,6 +66,9 @@ fireBtn.addEventListener("touchstart", (e) => { e.preventDefault(); app?.audio.u
 const fireEnd = (e) => { for (const t of e.changedTouches) if (t.identifier === fireId) { fireId = null; T().fire = false; fireBtn.classList.remove("on"); } };
 fireBtn.addEventListener("touchend", fireEnd); fireBtn.addEventListener("touchcancel", fireEnd);
 bombBtn.addEventListener("touchstart", (e) => { e.preventDefault(); if (app) { app.input.touchBomb = true; app.input.tapped = true; } }, { passive: false });
+const pauseBtn = document.getElementById("pause");
+pauseBtn.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); if (!app) return; const s = app.scene; if (s?.touchPause) s.touchPause(); else app.input.pressed.push("Escape"); });
+document.getElementById("back").addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); app?.input.pressed.push("Escape"); });
 addEventListener("pointerdown", () => { if (app) { app.audio.unlock(); app.input.tapped = true; } });
 addEventListener("keydown", () => app?.audio.unlock());
 

@@ -1,6 +1,6 @@
 // Menus: title screen, ship shop, settings, how-to-play, pause. Progress (credits, owned items, best score, settings) is saved in this browser.
 import { LW, LH } from "../render.js";
-import { drawText, measure, rgb } from "./ui.js";
+import { drawText, measure, rgb, panel } from "./ui.js";
 import * as C from "./config.js";
 import { Player, paintColors } from "./entities.js";
 import { makeLoadout } from "./shop.js";
@@ -39,9 +39,13 @@ export class Stage {
 }
 
 export const btn = (g, p, label, x, y, w, h, on = true, hot = false, fs = 30) => {
-  const over = p && p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h, lit = over || hot;
-  g.save(); g.fillStyle = lit ? "rgba(0,240,255,.22)" : "rgba(10,12,34,.62)"; g.strokeStyle = rgb(lit ? C.CYAN : [70, 80, 140], on ? 1 : 0.4); g.lineWidth = 2;
-  g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); g.stroke(); g.restore();
+  const over = p && p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h, lit = (over || hot) && on;
+  g.save();
+  if (lit) {
+    g.shadowColor = "rgba(0,240,255,.55)"; g.shadowBlur = 16; const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, "rgba(0,200,235,.42)"); gr.addColorStop(1, "rgba(0,110,170,.34)");
+    g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); g.shadowBlur = 0; g.strokeStyle = rgb(C.CYAN); g.lineWidth = 2; g.stroke();
+  } else { g.globalAlpha = on ? 1 : 0.5; panel(g, x, y, w, h, 12, on ? "rgba(120,150,240,.45)" : "rgba(90,100,150,.3)", 0.7); }
+  g.restore();
   drawText(g, label, x + w / 2, y + h / 2, fs, on ? (lit ? C.WHITE : [200, 210, 240]) : C.GREY, "center", 1, "ui");
   return over && p.clicked && on;
 };
@@ -84,18 +88,18 @@ export class MainMenu {
     g.fillStyle = "rgba(0,240,255,.8)"; g.fillRect(84, 186, 150 * e0, 3);
     drawText(g, "DEFEND THE SOLAR SYSTEM", 84, 198, 24, C.GREY, "topleft", e0);
     this.main.forEach((k, i) => {
-      const e = ease((t - 0.25 - i * 0.09) / 0.45), y = 250 + i * 74, hot = this.sel === i, hit = p.x >= 70 && p.x <= 640 && p.y >= y - 4 && p.y <= y + 62;
+      const e = ease((t - 0.25 - i * 0.09) / 0.45), y = 236 + i * 70, hot = this.sel === i, hit = p.x >= 70 && p.x <= 640 && p.y >= y - 4 && p.y <= y + 62;
       if (hit && p.moved) this.sel = i; const x = 84 - (1 - e) * 70 + (hot ? 14 : 0);
       if (hot) { const gr = g.createLinearGradient(60, 0, 640, 0); gr.addColorStop(0, "rgba(0,240,255,.30)"); gr.addColorStop(1, "rgba(0,240,255,0)"); g.fillStyle = gr; g.fillRect(60, y - 2, 580, 62); g.fillStyle = rgb(C.CYAN); g.fillRect(60, y - 2, 5, 62); }
       drawText(g, k, x, y, 46, hot ? C.WHITE : [170, 185, 225], "topleft", e);
-      const sub = this.sub(k); if (sub) drawText(g, sub, x + 6, y + 50, 17, hot ? C.CYAN : [110, 125, 170], "topleft", e, "small");
+      const sub = this.sub(k); if (sub) drawText(g, sub, x + measure(g, k, 46) + 22, y + 20, 22, hot ? C.CYAN : [110, 125, 170], "topleft", e, "small");
       if (hit && p.clicked) this.pick(i);
     });
     let x = 84; this.more.forEach((k, j) => {
-      const i = 4 + j, e = ease((t - 0.7 - j * 0.07) / 0.4), hot = this.sel === i, w = measure(g, k, 26) + 26, y = 566, hit = p.x >= x - 8 && p.x <= x + w - 8 && p.y >= y - 8 && p.y <= y + 44;
+      const i = 4 + j, e = ease((t - 0.7 - j * 0.07) / 0.4), hot = this.sel === i, w = measure(g, k, 26) + 26, y = 566, hit = p.x >= x - 8 && p.x <= x + w - 8 && p.y >= y - 8 && p.y <= y + 52;
       if (hit && p.moved) this.sel = i;
-      g.fillStyle = hot ? "rgba(0,240,255,.22)" : "rgba(10,14,40,.55)"; g.strokeStyle = hot ? rgb(C.CYAN) : "rgba(110,125,190,.5)"; g.lineWidth = 1.5; g.globalAlpha = e; g.beginPath(); g.roundRect(x - 8, y - 6, w, 46, 10); g.fill(); g.stroke(); g.globalAlpha = 1;
-      drawText(g, k, x + 5, y + 2, 26, hot ? C.WHITE : [170, 185, 225], "topleft", e); if (hit && p.clicked) this.pick(i); x += w + 12;
+      g.fillStyle = hot ? "rgba(0,240,255,.22)" : "rgba(10,14,40,.55)"; g.strokeStyle = hot ? rgb(C.CYAN) : "rgba(110,125,190,.5)"; g.lineWidth = 1.5; g.globalAlpha = e; g.beginPath(); g.roundRect(x - 8, y - 6, w, 54, 12); g.fill(); g.stroke(); g.globalAlpha = 1;
+      drawText(g, k, x + 5, y + 6, 26, hot ? C.WHITE : [170, 185, 225], "topleft", e); if (hit && p.clicked) this.pick(i); x += w + 12;
     });
     drawText(g, `CREDITS ${this.app.save.d.credits}`, 84, LH - 56, 24, C.YELLOW, "topleft", e0); drawText(g, "ARROWS / WASD + ENTER, OR CLICK", 84, LH - 28, 15, [110, 125, 170], "topleft", e0, "small");
     drawText(g, "v1.0  NEXTGINE", LW - 24, LH - 28, 15, [110, 125, 170], "topright", e0, "small");
@@ -139,9 +143,9 @@ export class Settings {
   constructor(app) { this.app = app; this.st = new Stage(app); }
   update(dt) { this.st.update(dt); for (const c of this.app.input.pressed.splice(0)) if (c === "Escape") this.back(); }
   back() { this.app.scene = new MainMenu(this.app); }
-  draw() { this.st.draw(0, 0.2); }
+  draw() { this.st.draw(Math.min(10, 6.5 + (LW - 1280) / 140), 0.3); }
   drawHud(g) {
-    g.clearRect(0, 0, LW, LH); const a = this.app, p = a.pointer, s = a.save.d.settings; drawText(g, "SETTINGS", LW / 2, 40, 80, C.CYAN, "center");
+    g.clearRect(0, 0, LW, LH); const a = this.app, p = a.pointer, s = a.save.d.settings; drawText(g, "SETTINGS", LW / 2, 22, 72, C.CYAN, "midtop"); panel(g, LW / 2 - 340, 146, 680, 330, 18);
     const rows = [["Screen shake", s.shake ? "ON" : "OFF", () => { s.shake = !s.shake; }], ["Reduce flashes", s.reduce_flash ? "ON" : "OFF", () => { s.reduce_flash = !s.reduce_flash; }],
       ["Show FPS", s.show_fps ? "ON" : "OFF", () => { s.show_fps = !s.show_fps; }], ["Quality", s.quality, () => { const q = ["Auto", "High", "Medium", "Low"]; s.quality = q[(q.indexOf(s.quality) + 1) % 4]; }],
       ["Volume", Math.round(a.audio.master * 100) + "%", () => { a.audio.master = a.audio.master >= 1 ? 0 : Math.min(1, +(a.audio.master + 0.2).toFixed(1)); a.save.d.volume = a.audio.master; }]];
