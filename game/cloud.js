@@ -22,7 +22,7 @@ const inRanges = (n, r) => (r || []).some((x) => Array.isArray(x) && x.length ==
 
 class Cloud {
   constructor() {
-    this.cfg = structuredClone(DEFAULT); this.v = 0; this.online = false; this.admin = false; this.kick = null; this.pending = []; this.first = true; this.maxOp = 0;
+    this.cfg = structuredClone(DEFAULT); this.v = 0; this.online = false; this.admin = false; this.kick = null; this.pending = []; this.first = true; this.opsGet = null; this.opsSet = null;
     this.cid = rand(8); this.modeFn = () => "menu"; this.done = ""; this.boards = {}; this.timer = 0; this.error = "";
     this.auth = store.get();
   }
@@ -85,7 +85,10 @@ class Cloud {
       if (d.same || !d.cfg) return;
       const cfg = { ...structuredClone(DEFAULT), ...d.cfg }, old = this.cfg;
       if (!this.first && cfg.broadcast.id > old.broadcast.id && cfg.broadcast.text) this.pending.push({ say: cfg.broadcast.text });
-      for (const op of cfg.credits.ops || []) if (op && op.id > this.maxOp) { this.maxOp = op.id; this.pending.push({ op }); }
+      // Credit orders reach each player once: the game remembers the last order number it handled, in the player's own save.
+      // A brand-new save starts at the newest order, so joining later (or opening the game again) never pays out twice.
+      const ops = (cfg.credits.ops || []).filter((o) => o && Number.isInteger(o.id)).sort((a, b) => a.id - b.id), top = ops.length ? ops[ops.length - 1].id : 0, seen = this.opsGet ? this.opsGet() : null;
+      if (this.opsSet && (seen == null || top > seen)) { if (seen != null) for (const op of ops) if (op.id > seen) this.pending.push({ op }); this.opsSet(top); }
       this.cfg = cfg; this.v = d.v | 0; this.first = false;
     } catch (_) { this.online = false; }
   }

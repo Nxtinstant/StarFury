@@ -2,7 +2,9 @@
 // WebSocket, written here from scratch) by agreeing on a short room code. Nothing is installed and no account is needed.
 // Players only ever see the friendly relay names; addresses are never shown.
 export const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", CODE_LEN = 6;
-export const BROKERS = [["EMQX Public Broker", "wss://broker.emqx.io:8084/mqtt"], ["HiveMQ Public Broker", "wss://broker.hivemq.com:8884/mqtt"]];
+import { cloud } from "./cloud.js";
+// The game's own server comes first (it is near the players it serves and is not shared with the whole internet); the public brokers are the fallback.
+export const BROKERS = [["Star Fury Server", cloud.base.replace(/^http/, "ws") + "/"], ["EMQX Public Broker", "wss://broker.emqx.io:8084/mqtt"], ["HiveMQ Public Broker", "wss://broker.hivemq.com:8884/mqtt"]];
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CODE_LEN)), (b) => ALPHABET[b % ALPHABET.length]).join("");
 export const cleanCode = (s) => (s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/[01IO]/g, "").slice(0, CODE_LEN);
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -36,8 +38,8 @@ export class Link {
     this.room = room; this.role = role; this.brokers = brokers; this.state = "connecting"; this.via = ""; this.tx = 0; this.rx = 0; this.failovers = 0;
     this.onmsg = () => {}; this.onstate = () => {}; this.closed = false; this.pending = []; this.try(0);
   }
-  get inTopic() { return `starfury/web1/${this.room}/${this.role === "h" ? "g2h" : "h2g"}`; }
-  get outTopic() { return `starfury/web1/${this.room}/${this.role === "h" ? "h2g" : "g2h"}`; }
+  get inTopic() { return `sf1/w/${this.room}/${this.role === "h" ? "g2h" : "h2g"}`; }
+  get outTopic() { return `sf1/w/${this.room}/${this.role === "h" ? "h2g" : "g2h"}`; }
   try(i) {
     if (this.closed) return; if (i >= this.brokers.length) { this.state = "failed"; this.onstate(this.state); return; }
     const [name, url] = this.brokers[i]; let ws, ok = false, st = { buf: new Uint8Array(0) };
@@ -49,7 +51,7 @@ export class Link {
     ws.onmessage = (e) => {
       for (const p of parse(st, new Uint8Array(e.data))) {
         if (p.type === 2) { if (p.body[1] !== 0) { try { ws.close(); } catch (_) {} fail(); return; } ws.send(mqtt.subscribe(1, this.inTopic)); }
-        else if (p.type === 9) { ok = true; clearTimeout(timer); this.via = name; this.state = "ready"; this.ping = setInterval(() => { try { ws.send(mqtt.ping()); } catch (_) {} }, 20000); this.onstate(this.state); for (const m of this.pending.splice(0)) this.send(m); }
+        else if (p.type === 9) { if (p.body[p.body.length - 1] === 0x80) { try { ws.close(); } catch (_) {} fail(); return; } ok = true; clearTimeout(timer); this.via = name; this.state = "ready"; this.ping = setInterval(() => { try { ws.send(mqtt.ping()); } catch (_) {} }, 20000); this.onstate(this.state); for (const m of this.pending.splice(0)) this.send(m); }
         else if (p.type === 3) { const { payload } = readPublish(p.body); this.rx += payload.length; try { this.onmsg(JSON.parse(dec.decode(payload))); } catch (_) {} }
       }
     };

@@ -112,7 +112,7 @@ try {
   await ready;
   intro.style.display = "none";
   const who = cloud.user; window.pilot = who ? { id: who.id, name: who.name } : null;
-  app.profile(); app.menu(); updater.start(); cloud.start(() => { const s = app.scene; return s && s.mode ? (s.role ? "coop" : s.mode) : "menu"; });
+  app.profile(); app.menu(); cloud.opsGet = () => app.save.d.opsDone; cloud.opsSet = (v) => { app.save.d.opsDone = v; app.save.save(); }; updater.start(); cloud.start(() => { const s = app.scene; return s && s.mode ? (s.role ? "coop" : s.mode) : "menu"; });
   const frame = (now) => { app.frame(now); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
 } catch (e) {
