@@ -11,6 +11,8 @@ import { GameScene } from "./game.js";
 import { applyLanguage } from "./i18n.js";
 import { applyAccess } from "./access.js";
 import { Save, MainMenu, LevelEnd, pauseMenu } from "./menu.js";
+import { cloud } from "./cloud.js";
+import { overlays } from "./cloudui.js";
 
 export class App {
   constructor(canvas) {
@@ -44,6 +46,7 @@ export class App {
   finishRun(s) {
     if (s.paid) return; s.paid = true; const sv = this.save; sv.d.best = Math.max(sv.d.best, s.score); this.best = sv.d.best;
     s.earned = sv.earn(s.score, this.loadout.salvage); sv.save();
+    if (s.mode === "endless") cloud.submit("endless", s.score); else if (s.mode === "levels") cloud.submit("levels", sv.d.cleared); cloud.done = s.mode === "coop" || s.constructor.name.startsWith("Coop") ? "coop" : s.mode || "";
   }
   pointerEvents() {
     const rd = this.rd, p = this.pointer;
@@ -67,7 +70,7 @@ export class App {
       if (s.over) { if (s.mode === "levels") this.levelEnd(s, false); else this.gameOver(s); }
       if (s instanceof GameScene) this.audio.tick(); else { this.audio.tick(); } this.postFx(dt, s);
     } else { rd.begin(); rd.present(); return; }
-    rd.hud(this.hudCanvas); rd.present();
+    overlays(this, this.hud, dt); rd.hud(this.hudCanvas); rd.present();
   }
   /** Keep the game smooth: if frames take too long the picture gets a little less sharp, and sharper again when there is room. */
   adapt(dt) {

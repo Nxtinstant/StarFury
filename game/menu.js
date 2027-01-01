@@ -10,6 +10,8 @@ import { LanguageScene } from "./language.js";
 import { AccessScene } from "./access.js";
 import { MultiplayerMenu } from "./multiplayer.js";
 import { TutorialScene, TutorialOffer } from "./tutorial.js";
+import { cloud } from "./cloud.js";
+import { LeaderboardScreen, accountChip } from "./cloudui.js";
 
 export class Save {
   constructor(id) {
@@ -17,11 +19,11 @@ export class Save {
     try { const r = JSON.parse(localStorage.getItem(this.key) || "null"); if (r) Object.assign(this.d, r, { settings: { ...this.d.settings, ...(r.settings || {}) } }); } catch (_) {}
   }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (_) {} }
-  levelOpen(n) { return n >= 1 && n <= Math.min(C.LEVEL_COUNT, this.d.cleared + 1); }
+  levelOpen(n) { return n >= 1 && n <= Math.min(C.LEVEL_COUNT, this.d.cleared + 1) || (n >= 1 && n <= C.LEVEL_COUNT && cloud.levelForced(n)); }
   completeLevel(n, score) { if (this.levelOpen(n)) this.d.cleared = Math.max(this.d.cleared, n); this.d.levelBest[n] = Math.max(this.d.levelBest[n] || 0, score); this.save(); }
   buy(it) { if (this.d.credits < it.price) return false; this.d.credits -= it.price; this.d.owned.push(it.id); this.save(); return true; }
   /** Credits for a finished run: 2, or 3 for a strong score (same rule as the PC game), plus the Salvage Rig bonus. */
-  earn(score, mult = 1) { if (score < 300) return 0; const n = Math.max(1, Math.round((score >= 4000 ? 3 : 2) * mult)); this.d.credits += n; this.save(); return n; }
+  earn(score, mult = 1) { const R = cloud.rewards; if (score < R.min_score) return 0; const n = Math.max(0, Math.round((score >= R.good_score ? R.good : R.base) * mult * cloud.creditMult)); this.d.credits += n; this.save(); return n; }
 }
 
 /** Shared look: live space behind a slowly turning ship. */
@@ -53,16 +55,16 @@ export const btn = (g, p, label, x, y, w, h, on = true, hot = false, fs = 30) =>
 export class MainMenu {
   constructor(app) {
     this.app = app; this.st = new Stage(app); this.sel = 0; this.t = 0;
-    this.main = ["STORY", "LEVELS", "PLAY ENDLESS", "CO-OP ONLINE"]; this.more = ["SHOP", "TUTORIAL", "HOW TO PLAY", "SETTINGS"]; this.items = [...this.main, ...this.more];
+    this.main = ["STORY", "LEVELS", "PLAY ENDLESS", "CO-OP ONLINE"]; this.more = ["SHOP", "TUTORIAL", "HOW TO PLAY", "SETTINGS", "LEADERBOARD"]; this.items = [...this.main, ...this.more];
     app.audio.stopMusic(); app.syncBackground(1, true);
   }
   update(dt) {
     this.t += dt; this.st.update(dt); const a = this.app, n = this.items.length;
     for (const c of a.input.pressed.splice(0)) {
       if (c === "ArrowUp" || c === "KeyW") this.sel = this.sel >= 4 ? 3 : (this.sel + 3) % 4;
-      else if (c === "ArrowDown" || c === "KeyS") this.sel = this.sel < 3 ? this.sel + 1 : this.sel === 3 ? 4 : 4 + (this.sel - 4);
-      else if (c === "ArrowLeft" || c === "KeyA") this.sel = this.sel >= 4 ? 4 + (this.sel - 4 + 3) % 4 : this.sel;
-      else if (c === "ArrowRight" || c === "KeyD") this.sel = this.sel >= 4 ? 4 + (this.sel - 4 + 1) % 4 : 4;
+      else if (c === "ArrowDown" || c === "KeyS") this.sel = this.sel < 3 ? this.sel + 1 : this.sel === 3 ? 4 : this.sel;
+      else if (c === "ArrowLeft" || c === "KeyA") this.sel = this.sel >= 4 ? 4 + (this.sel - 4 + this.more.length - 1) % this.more.length : this.sel;
+      else if (c === "ArrowRight" || c === "KeyD") this.sel = this.sel >= 4 ? 4 + (this.sel - 4 + 1) % this.more.length : 4;
       else if (c === "Enter" || c === "Space") this.pick(this.sel);
     }
   }
@@ -72,7 +74,9 @@ export class MainMenu {
     this.go(k);
   }
   go(k) {
-    const a = this.app;
+    const a = this.app, mode = { "STORY": "story", "LEVELS": "levels", "PLAY ENDLESS": "endless", "CO-OP ONLINE": "coop" }[k], shut = mode && cloud.modeClosed(mode);
+    if (shut) { this.note = shut; this.noteT = 3; a.audio.play("hit", 0.4); return; }
+    if (k === "LEADERBOARD") { a.scene = new LeaderboardScreen(a); return; }
     if (k === "STORY") openStory(a); else if (k === "LEVELS") a.scene = new LevelSelect(a); else if (k === "PLAY ENDLESS") a.start(); else if (k === "SHOP") a.scene = new Shop(a); else if (k === "SETTINGS") a.scene = new Settings(a);
     else if (k === "CO-OP ONLINE") a.scene = new MultiplayerMenu(a); else if (k === "TUTORIAL") a.scene = new TutorialScene(a); else if (k === "HOW TO PLAY") a.scene = new HowTo(a);
   }
@@ -103,6 +107,9 @@ export class MainMenu {
     });
     drawText(g, `CREDITS ${this.app.save.d.credits}`, 84, LH - 56, 24, C.YELLOW, "topleft", e0); drawText(g, "ARROWS / WASD + ENTER, OR CLICK", 84, LH - 28, 15, [110, 125, 170], "topleft", e0, "small");
     drawText(g, "v1.0  NEXTGINE", LW - 24, LH - 28, 15, [110, 125, 170], "topright", e0, "small");
+    const bn = cloud.banner(); if (bn) { const txt = [bn.title, bn.text].filter(Boolean).join(" - ").slice(0, 110), w = Math.min(LW - 120, measure(g, txt, 22) + 60); panel(g, LW - 24 - w, 150, w, 44, 12, "rgba(255,220,60,.5)", 0.85); drawText(g, txt, LW - 24 - w / 2, 162, 22, C.YELLOW, "midtop"); }
+    if (this.noteT > 0) { this.noteT -= this.dt || 0.016; drawText(g, this.note, 84, LH - 96, 24, C.RED, "topleft"); }
+    accountChip(g, p, this.app, e0);
     p.clicked = false; p.moved = false;
   }
 }
@@ -110,7 +117,7 @@ export class MainMenu {
 const CATS = [["paint", "PAINTS"], ["flame", "FLAMES"], ["bolt", "BOLTS"], ["weapon", "WEAPONS"], ["upgrade", "UPGRADES"]];
 export class Shop {
   constructor(app) { this.app = app; this.st = new Stage(app); this.cat = 0; this.page = 0; this.msg = ""; this.mt = 0; }
-  items() { return this.app.data.items.filter((i) => i.cat === CATS[this.cat][0]); }
+  items() { return this.app.data.items.filter((i) => i.cat === CATS[this.cat][0] && !cloud.itemOff(i)).map((i) => ({ ...i, price: cloud.price(i) })); }
   owned(it) { const s = this.app.save.d, d = this.app.data.defaults; return s.owned.includes(it.id) || d[it.cat] === it.id; }
   refresh() { const a = this.app, s = a.save.d; a.loadout = makeLoadout(a.data, s.owned, s.equipped); this.st.ship = new Player(a.loadout); this.st.ship.alive = true; }
   update(dt) { this.st.update(dt); this.mt -= dt; for (const c of this.app.input.pressed.splice(0)) if (c === "Escape") this.back(); }
@@ -189,7 +196,7 @@ export class LevelSelect {
     }
   }
   back() { this.app.scene = new MainMenu(this.app); }
-  launch(n) { if (this.app.save.levelOpen(n)) { this.app.audio.play("select"); this.app.startLevel(n); } else this.app.audio.play("hit", 0.4); }
+  launch(n) { if (cloud.levelClosed(n)) { this.app.audio.play("hit", 0.4); this.shut = cloud.levelText(); return; } if (this.app.save.levelOpen(n)) { this.app.audio.play("select"); this.app.startLevel(n); } else this.app.audio.play("hit", 0.4); }
   draw() { this.st.draw(0, 30); }
   drawHud(g) {
     g.clearRect(0, 0, LW, LH); g.fillStyle = "rgba(0,0,12,.55)"; g.fillRect(0, 0, LW, LH);
@@ -212,14 +219,14 @@ export class LevelSelect {
     if (btn(g, p, "▶", LW / 2 + 130, LH - 72, 70, 44, this.page < pages - 1, false, 26)) this.sel = Math.min(C.LEVEL_COUNT, this.sel + this.per);
     if (btn(g, p, "BACK", 40, LH - 72, 160, 48)) this.back();
     if (btn(g, p, "PLAY", LW - 200, LH - 72, 160, 48, sv.levelOpen(this.sel))) this.launch(this.sel);
-    drawText(g, `BEST ${(sv.d.levelBest[this.sel] || 0).toLocaleString("en-US")}`, LW - 40, 34, 26, C.PINK, "topright"); p.clicked = false; p.moved = false;
+    drawText(g, `BEST ${(sv.d.levelBest[this.sel] || 0).toLocaleString("en-US")}`, LW - 40, 34, 26, C.PINK, "topright"); if (cloud.levelClosed(this.sel)) drawText(g, cloud.levelText(), LW / 2, LH - 120, 24, C.YELLOW, "center"); p.clicked = false; p.moved = false;
   }
 }
 
 export class LevelEnd {
   constructor(app, level, won, score) {
     this.app = app; this.st = new Stage(app); this.level = level; this.won = won; this.score = score; this.sel = 0; app.audio.stopMusic();
-    const sv = app.save; if (won) sv.completeLevel(level, score); this.earned = sv.earn(score, app.loadout.salvage); app.audio.play(won ? "victory" : "gameover");
+    const sv = app.save; if (won) { sv.completeLevel(level, score); cloud.submit("levels", sv.d.cleared); } this.earned = sv.earn(score, app.loadout.salvage); app.audio.play(won ? "victory" : "gameover");
     this.items = []; if (won && level < C.LEVEL_COUNT) this.items.push(["NEXT LEVEL", () => app.startLevel(level + 1)]);
     this.items.push([won ? "PLAY AGAIN" : "TRY AGAIN", () => app.startLevel(level)], ["LEVEL LIST", () => { app.scene = new LevelSelect(app); }], ["MAIN MENU", () => app.menu()]);
   }

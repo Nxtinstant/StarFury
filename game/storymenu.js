@@ -7,6 +7,7 @@ import { R } from "./registry.js";
 import { makeLoadout } from "./shop.js";
 import { GameScene } from "./game.js";
 import { Stage, btn, MainMenu } from "./menu.js";
+import { cloud } from "./cloud.js";
 import { MISSIONS, STORY_MISSIONS, UNLOCK_AFTER, missionOpen } from "./story.js";
 
 /** Start story mission n (1..22). */
@@ -29,7 +30,7 @@ export class StorySelect {
     addEventListener("wheel", this.onWheel, { passive: true });
   }
   syncBg(instant = false) { if (this.bgSel !== this.sel) { this.bgSel = this.sel; this.app.syncBackground(bgOf(this.sel), instant); } }
-  isOpen(i) { return missionOpen(this.app.save, i); }
+  isOpen(i) { return missionOpen(this.app.save, i) && !cloud.storyClosed(i); }
   get first() { return Math.max(1, Math.min(this.sel - 3, STORY_MISSIONS - 6)); }
   update(dt) {
     this.st.update(dt); const a = this.app; this.syncBg();

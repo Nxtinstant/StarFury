@@ -3,6 +3,7 @@
 
 import { App } from "./game/app.js";
 import { look } from "./game/ui.js";
+import { cloud } from "./game/cloud.js";
 
 const W = 1280, H = 720;
 const canvas = document.getElementById("game");
@@ -105,10 +106,13 @@ async function splash() {
 try {
   app = new App(canvas); window.__app = app; rd = app.rd; rd.resize(innerWidth, innerHeight);
   const ready = app.load();
-  await splash();
+  const returning = new URLSearchParams(location.search).has("code");           // back from the Google sign-in page: straight to the menu
+  await cloud.finishLogin();
+  if (!returning) await splash();
   await ready;
   intro.style.display = "none";
-  app.profile(); app.menu();
+  const who = cloud.user; window.pilot = who ? { id: who.id, name: who.name } : null;
+  app.profile(); app.menu(); cloud.start(() => { const s = app.scene; return s && s.mode ? (s.role ? "coop" : s.mode) : "menu"; });
   const frame = (now) => { app.frame(now); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
 } catch (e) {
