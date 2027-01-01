@@ -1,6 +1,6 @@
 // Menus: title screen, ship shop, settings, how-to-play, pause. Progress (credits, owned items, best score, settings) is saved in this browser.
 import { LW, LH } from "../render.js";
-import { drawText, measure, rgb, panel } from "./ui.js";
+import { drawText, measure, rgb, panel, heading } from "./ui.js";
 import * as C from "./config.js";
 import { Player, paintColors } from "./entities.js";
 import { makeLoadout } from "./shop.js";
@@ -145,7 +145,7 @@ export class Settings {
   back() { this.app.scene = new MainMenu(this.app); }
   draw() { this.st.draw(Math.min(10, 6.5 + (LW - 1280) / 140), 0.3); }
   drawHud(g) {
-    g.clearRect(0, 0, LW, LH); const a = this.app, p = a.pointer, s = a.save.d.settings; drawText(g, "SETTINGS", LW / 2, 22, 72, C.CYAN, "midtop"); panel(g, LW / 2 - 340, 146, 680, 330, 18);
+    g.clearRect(0, 0, LW, LH); const a = this.app, p = a.pointer, s = a.save.d.settings; heading(g, "SETTINGS", LW / 2, 18, 72); panel(g, LW / 2 - 340, 146, 680, 330, 18);
     const rows = [["Screen shake", s.shake ? "ON" : "OFF", () => { s.shake = !s.shake; }], ["Reduce flashes", s.reduce_flash ? "ON" : "OFF", () => { s.reduce_flash = !s.reduce_flash; }],
       ["Show FPS", s.show_fps ? "ON" : "OFF", () => { s.show_fps = !s.show_fps; }], ["Quality", s.quality, () => { const q = ["Auto", "High", "Medium", "Low"]; s.quality = q[(q.indexOf(s.quality) + 1) % 4]; }],
       ["Volume", Math.round(a.audio.master * 100) + "%", () => { a.audio.master = a.audio.master >= 1 ? 0 : Math.min(1, +(a.audio.master + 0.2).toFixed(1)); a.save.d.volume = a.audio.master; }]];
@@ -160,20 +160,20 @@ export class HowTo {
   constructor(app) { this.app = app; this.st = new Stage(app); }
   update(dt) { this.st.update(dt); for (const c of this.app.input.pressed.splice(0)) if (c === "Escape" || c === "Enter") this.back(); }
   back() { this.app.scene = new MainMenu(this.app); }
-  draw() { this.st.draw(0, 0.2); }
+  draw() { this.st.draw(0, 30); }
   drawHud(g) {
-    g.clearRect(0, 0, LW, LH); const p = this.app.pointer; drawText(g, "HOW TO PLAY", LW / 2, 40, 80, C.CYAN, "center");
+    g.clearRect(0, 0, LW, LH); const p = this.app.pointer; heading(g, "HOW TO PLAY", LW / 2, 18, 72); panel(g, 150, 150, LW - 300, 6 * 64 + 40, 18);
     const lines = [["MOVE", "WASD or arrow keys  ·  touch stick on phones"], ["FIRE", "Space or Z  ·  hold the FIRE button"], ["BOMB", "B or X  ·  the BOMB button (clears the screen)"], ["PAUSE", "P or Esc"],
       ["GOAL", "Survive the waves, collect crystals, beat a boss every 5th wave."], ["PICKUPS", "Gold = weapon power, green = repair, pink = bomb"]];
-    lines.forEach(([a, b], i) => { drawText(g, a, 230, 200 + i * 64, 30, C.YELLOW); drawText(g, b, 400, 204 + i * 64, 26, C.WHITE, "topleft", 1, "ui"); });
+    lines.forEach(([a, b], i) => { panel(g, 176, 176 + i * 64, 150, 44, 10, "rgba(255,220,60,.5)", 0.9); drawText(g, a, 251, 198 + i * 64, 26, C.YELLOW, "center"); drawText(g, b, 350, 184 + i * 64, 26, C.WHITE, "topleft", 1, "ui"); });
     if (btn(g, p, "BACK", LW / 2 - 100, LH - 100, 200, 52)) this.back(); p.clicked = false;
   }
 }
 
 /** Pause overlay drawn by the app on top of a paused GameScene. */
 export function pauseMenu(app, g, s) {
-  const p = app.pointer; g.fillStyle = "rgba(0,0,10,.6)"; g.fillRect(0, 0, LW, LH); drawText(g, "PAUSED", LW / 2, 150, 110, C.CYAN, "center");
-  if (btn(g, p, "RESUME", LW / 2 - 160, 330, 320, 58)) s.paused = false; if (btn(g, p, "QUIT TO MENU", LW / 2 - 160, 408, 320, 58)) { app.finishRun(s); app.scene = new MainMenu(app); } p.clicked = false;
+  const p = app.pointer; g.fillStyle = "rgba(0,0,10,.6)"; g.fillRect(0, 0, LW, LH); panel(g, LW / 2 - 240, 120, 480, 390, 22); heading(g, "PAUSED", LW / 2, 140, 96);
+  if (btn(g, p, "RESUME", LW / 2 - 160, 300, 320, 64)) s.paused = false; if (btn(g, p, "QUIT TO MENU", LW / 2 - 160, 384, 320, 64)) { app.finishRun(s); app.scene = new MainMenu(app); } p.clicked = false;
 }
 
 export class LevelSelect {
@@ -190,16 +190,18 @@ export class LevelSelect {
   }
   back() { this.app.scene = new MainMenu(this.app); }
   launch(n) { if (this.app.save.levelOpen(n)) { this.app.audio.play("select"); this.app.startLevel(n); } else this.app.audio.play("hit", 0.4); }
-  draw() { this.st.draw(0, 5); }
+  draw() { this.st.draw(0, 30); }
   drawHud(g) {
     g.clearRect(0, 0, LW, LH); g.fillStyle = "rgba(0,0,12,.55)"; g.fillRect(0, 0, LW, LH);
     const a = this.app, p = a.pointer, sv = a.save, first = this.page * this.per + 1, CW = 110, CH = 84, x0 = (LW - this.COLS * CW) / 2, y0 = 150;
-    drawText(g, "LEVELS", LW / 2, 26, 70, C.CYAN, "midtop"); drawText(g, `${sv.d.cleared} / ${C.LEVEL_COUNT} cleared`, LW / 2, 100, 24, C.GREY, "midtop");
+    heading(g, "LEVELS", LW / 2, 14, 70); drawText(g, `${sv.d.cleared} / ${C.LEVEL_COUNT} cleared`, LW / 2, 100, 24, C.GREY, "midtop");
     for (let lv = first; lv < Math.min(C.LEVEL_COUNT, first + this.per - 1) + 1; lv++) {
       const i = lv - first, x = x0 + (i % this.COLS) * CW + 5, y = y0 + Math.floor(i / this.COLS) * CH + 5, w = CW - 10, h = CH - 10, open = sv.levelOpen(lv), done = lv <= sv.d.cleared, boss = lv % C.BOSS_LEVEL_EVERY === 0;
       const over = p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h; if (over && p.moved) this.sel = lv;
-      g.fillStyle = lv === this.sel ? "rgba(0,240,255,.25)" : "rgba(10,12,34,.7)"; g.strokeStyle = rgb(boss ? C.PINK : done ? C.GREEN : open ? C.CYAN : [60, 60, 90], open ? 1 : 0.6); g.lineWidth = lv === this.sel ? 3 : 1.5;
-      g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill(); g.stroke();
+      const ec = boss ? C.PINK : done ? C.GREEN : open ? C.CYAN : [60, 60, 90], sel = lv === this.sel;
+      g.save(); if (sel) { g.shadowColor = rgb(ec, .8); g.shadowBlur = 18; }
+      const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, sel ? "rgba(0,200,235,.42)" : "rgba(26,38,86,.78)"); gr.addColorStop(1, sel ? "rgba(0,110,170,.34)" : "rgba(7,11,32,.78)");
+      g.fillStyle = gr; g.strokeStyle = rgb(ec, open ? 1 : 0.6); g.lineWidth = sel ? 3 : 1.5; g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); g.stroke(); g.restore();
       drawText(g, lv, x + w / 2, y + 24, 34, open ? C.WHITE : [90, 90, 120], "center");
       drawText(g, !open ? "LOCKED" : boss ? "BOSS" : done ? "CLEARED" : "OPEN", x + w / 2, y + 58, 14, !open ? [90, 90, 120] : boss ? C.PINK : done ? C.GREEN : C.CYAN, "center", 1, "small");
       if (over && p.clicked) { this.sel = lv; this.launch(lv); }
@@ -222,10 +224,10 @@ export class LevelEnd {
     this.items.push([won ? "PLAY AGAIN" : "TRY AGAIN", () => app.startLevel(level)], ["LEVEL LIST", () => { app.scene = new LevelSelect(app); }], ["MAIN MENU", () => app.menu()]);
   }
   update(dt) { this.st.update(dt); for (const c of this.app.input.pressed.splice(0)) { if (c === "ArrowUp") this.sel = (this.sel + this.items.length - 1) % this.items.length; else if (c === "ArrowDown") this.sel = (this.sel + 1) % this.items.length; else if (c === "Enter" || c === "Space") this.items[this.sel][1](); } }
-  draw() { this.st.draw(0, 5); }
+  draw() { this.st.draw(0, 30); }
   drawHud(g) {
     g.clearRect(0, 0, LW, LH); g.fillStyle = "rgba(0,0,12,.5)"; g.fillRect(0, 0, LW, LH); const p = this.app.pointer;
-    drawText(g, this.won ? "LEVEL COMPLETE" : "LEVEL FAILED", LW / 2, 110, 100, this.won ? C.GREEN : C.RED, "center");
+    panel(g, LW / 2 - 330, 40, 660, 560, 24); drawText(g, this.won ? "LEVEL COMPLETE" : "LEVEL FAILED", LW / 2, 110, 84, this.won ? C.GREEN : C.RED, "center");
     drawText(g, `Level ${this.level}   Score ${this.score.toLocaleString("en-US")}`, LW / 2, 200, 38, C.WHITE, "center");
     drawText(g, `Best on this level: ${(this.app.save.d.levelBest[this.level] || 0).toLocaleString("en-US")}    +${this.earned} credits`, LW / 2, 250, 26, C.GREY, "center");
     this.items.forEach(([t, f], i) => { if (btn(g, p, t, LW / 2 - 200, 320 + i * 66, 400, 54, true, i === this.sel)) f(); }); p.clicked = false;

@@ -33,3 +33,10 @@ export const panel = (g, x, y, w, h, r = 14, edge = "rgba(120,150,240,.38)", a =
   g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); g.strokeStyle = edge; g.lineWidth = 1.5; g.stroke();
   g.strokeStyle = "rgba(255,255,255,.10)"; g.beginPath(); g.moveTo(x + r, y + 1.5); g.lineTo(x + w - r, y + 1.5); g.stroke(); g.restore();
 };
+
+/** Screen title with a glowing accent line under it. */
+export const heading = (g, text, cx, y, size = 72, color = [0, 240, 255]) => {
+  drawText(g, text, cx, y, size, color, "midtop"); const w = Math.min(measure(g, text, size) * 0.6, 420) ;
+  const gr = g.createLinearGradient(cx - w, 0, cx + w, 0); gr.addColorStop(0, "rgba(0,240,255,0)"); gr.addColorStop(.5, "rgba(0,240,255,.9)"); gr.addColorStop(1, "rgba(0,240,255,0)");
+  g.fillStyle = gr; g.fillRect(cx - w, y + size * 1.02, w * 2, 3);
+};
