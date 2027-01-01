@@ -16,6 +16,7 @@ export function drawText(g, text, x, y, size = 32, color = WHITE, anchor = "topl
   style = style || (size >= 38 ? "display" : "ui"); const [h, v] = ANCHOR[anchor]; const t = tr(String(text));
   g.save(); g.font = font(sz(size), style); g.textAlign = h; g.textBaseline = v; g.globalAlpha = Math.max(0, Math.min(1, alpha));
   if (look.outline) { g.lineJoin = "round"; g.lineWidth = Math.max(3, size * 0.12); g.strokeStyle = "rgba(0,0,0,.9)"; g.strokeText(t, x, y); }
+  else { g.fillStyle = "rgba(0,0,0,.6)"; g.fillText(t, x + 1.5, y + 2); }                       // a soft dark edge keeps letters readable on bright planets
   g.fillStyle = rgb(color); g.fillText(t, x, y); g.restore();
 }
 export function measure(g, text, size, style = null) { style = style || (size >= 38 ? "display" : "ui"); g.save(); g.font = font(sz(size), style); const w = g.measureText(tr(String(text))).width; g.restore(); return w; }

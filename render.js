@@ -99,7 +99,7 @@ void main() {
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, 1.16);
   c += vec3(-0.010, 0.006, 0.018) * (1.0 - smoothstep(0.0, 0.45, l)) + vec3(0.016, 0.008, -0.010) * smoothstep(0.55, 1.0, l);   // cool shadows, warm highlights
-  c = c * c * (3.0 - 2.0 * clamp(c, 0.0, 1.0)) * 0.12 + c * 0.88;
+  c = c * c * (3.0 - 2.0 * clamp(c, 0.0, 1.0)) * 0.30 + c * 0.70;
   vec3 x = c * 0.9;
   vec3 aces = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
   c = mix(c, aces * 1.05, 0.32);
@@ -141,7 +141,7 @@ const vec3 FILL = vec3(-0.70, -0.15, -0.35);
 const vec3 RIM = vec3(-0.25, 0.55, 0.80);
 const vec3 VIEW = vec3(0.0, 0.0, -1.0);
 const vec3 KEY_C = vec3(1.00, 0.93, 0.82) * 1.65, FILL_C = vec3(0.32, 0.48, 1.00) * 0.50, RIM_C = vec3(0.65, 0.82, 1.00) * 0.80;
-const vec3 AMB_TOP = vec3(0.22, 0.26, 0.38), AMB_BOT = vec3(0.07, 0.10, 0.17);
+const vec3 AMB_TOP = vec3(0.17, 0.21, 0.33), AMB_BOT = vec3(0.04, 0.07, 0.13);
 vec3 envmap(vec3 R) {
   float up = clamp(R.y, 0.0, 1.0), down = clamp(-R.y, 0.0, 1.0);
   vec3 c = vec3(0.012, 0.018, 0.04) + vec3(0.55, 0.58, 0.68) * pow(up, 1.6) * 0.22 + vec3(0.14, 0.20, 0.34) * pow(down, 1.3);
@@ -274,7 +274,7 @@ export class Renderer {
     gl.bindVertexArray(null);
     this.batches = []; this.meshes = null; this.mprog = null;
     // post settings (same names as the PC game)
-    this.bloom = 0.72; this.vig = 0.30; this.glow = 1; this.bright = 1; this.contrast = 1; this.aber = 0; this.warp = 0; this.danger = 0; this.clock = 0;
+    this.bloom = 0.6; this.vig = 0.36; this.glow = 1; this.bright = 1; this.contrast = 1.14; this.aber = 0; this.warp = 0; this.danger = 0; this.clock = 0;
     this.cmat = [1, 0, 0, 0, 1, 0, 0, 0, 1];
     this.scale = 2.0; this.maxPixels = 3840 * 2160;
     this.hudTex = this._tex2d(LW, LH, gl.RGBA8, true);

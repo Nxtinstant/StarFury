@@ -37,7 +37,7 @@ export class LeaderboardScreen {
 export function accountChip(g, p, app, e = 1) {
   const u = cloud.user; let x = LW - 24, y = 22;
   g.save(); g.globalAlpha = e;
-  if (!u) { const w = 330; if (btn(g, p, "SIGN IN WITH GOOGLE", x - w, y, w, 46, true, false, 22)) cloud.login(); }
+  if (!u) { const w = 270; if (btn(g, p, "SIGN IN WITH GOOGLE", x - w, y, w, 44, true, false, 20)) cloud.login(); }
   else {
     const nm = u.name.toUpperCase().slice(0, 18), w = Math.max(180, measure(g, nm, 22) + 40), px = x - 118 - 8 - w;
     panel(g, px, y, w, 46, 12, "rgba(0,240,255,.4)", 0.8); drawText(g, nm, px + w / 2, y + 23, 22, C.CYAN, "center");

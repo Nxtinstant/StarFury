@@ -61,10 +61,8 @@ export class MainMenu {
   update(dt) {
     this.t += dt; this.st.update(dt); const a = this.app, n = this.items.length;
     for (const c of a.input.pressed.splice(0)) {
-      if (c === "ArrowUp" || c === "KeyW") this.sel = this.sel >= 4 ? 3 : (this.sel + 3) % 4;
-      else if (c === "ArrowDown" || c === "KeyS") this.sel = this.sel < 3 ? this.sel + 1 : this.sel === 3 ? 4 : this.sel;
-      else if (c === "ArrowLeft" || c === "KeyA") this.sel = this.sel >= 4 ? 4 + (this.sel - 4 + this.more.length - 1) % this.more.length : this.sel;
-      else if (c === "ArrowRight" || c === "KeyD") this.sel = this.sel >= 4 ? 4 + (this.sel - 4 + 1) % this.more.length : 4;
+      if (c === "ArrowUp" || c === "KeyW") { this.sel = (this.sel + n - 1) % n; a.audio.play("move", 0.5); }
+      else if (c === "ArrowDown" || c === "KeyS") { this.sel = (this.sel + 1) % n; a.audio.play("move", 0.5); }
       else if (c === "Enter" || c === "Space") this.pick(this.sel);
     }
   }
@@ -86,29 +84,40 @@ export class MainMenu {
     return k === "STORY" ? `MISSION ${Math.min(22, (+d.story || 0) + 1)} OF 22` : k === "LEVELS" ? `LEVEL ${Math.min(600, d.cleared + 1)}` : k === "PLAY ENDLESS" ? `BEST ${d.best.toLocaleString("en-US")}` : k === "CO-OP ONLINE" ? "FLY WITH A FRIEND" : "";
   }
   drawHud(g) {
-    g.clearRect(0, 0, LW, LH); const p = this.app.pointer, t = this.t, ease = (x) => 1 - (1 - Math.max(0, Math.min(1, x))) ** 3;
-    const grad = g.createLinearGradient(0, 0, LW * 0.62, 0); grad.addColorStop(0, "rgba(0,4,20,.72)"); grad.addColorStop(1, "rgba(0,4,20,0)"); g.fillStyle = grad; g.fillRect(0, 0, LW * 0.62, LH);
-    const e0 = ease(t / 0.7); drawText(g, "STAR FURY", 78 - (1 - e0) * 80, 46, 132, C.CYAN, "topleft", e0);
-    g.fillStyle = "rgba(0,240,255,.8)"; g.fillRect(84, 186, 150 * e0, 3);
-    drawText(g, "DEFEND THE SOLAR SYSTEM", 84, 198, 24, C.GREY, "topleft", e0);
-    this.main.forEach((k, i) => {
-      const e = ease((t - 0.25 - i * 0.09) / 0.45), y = 236 + i * 70, hot = this.sel === i, hit = p.x >= 70 && p.x <= 640 && p.y >= y - 4 && p.y <= y + 62;
-      if (hit && p.moved) this.sel = i; const x = 84 - (1 - e) * 70 + (hot ? 14 : 0);
-      if (hot) { const gr = g.createLinearGradient(60, 0, 640, 0); gr.addColorStop(0, "rgba(0,240,255,.30)"); gr.addColorStop(1, "rgba(0,240,255,0)"); g.fillStyle = gr; g.fillRect(60, y - 2, 580, 62); g.fillStyle = rgb(C.CYAN); g.fillRect(60, y - 2, 5, 62); }
-      drawText(g, k, x, y, 46, hot ? C.WHITE : [170, 185, 225], "topleft", e);
-      const sub = this.sub(k); if (sub) drawText(g, sub, x + measure(g, k, 46) + 22, y + 20, 22, hot ? C.CYAN : [110, 125, 170], "topleft", e, "small");
+    g.clearRect(0, 0, LW, LH); const p = this.app.pointer, t = this.t, d = this.app.save.d, ease = (x) => 1 - (1 - Math.max(0, Math.min(1, x))) ** 3;
+    const grad = g.createLinearGradient(0, 0, 520, 0); grad.addColorStop(0, "rgba(2,5,18,.82)"); grad.addColorStop(1, "rgba(2,5,18,0)"); g.fillStyle = grad; g.fillRect(0, 0, 520, LH);
+    const bot = g.createLinearGradient(0, LH - 120, 0, LH); bot.addColorStop(0, "rgba(2,5,18,0)"); bot.addColorStop(1, "rgba(2,5,18,.7)"); g.fillStyle = bot; g.fillRect(0, LH - 120, LW, 120);
+    // logo: the hexagon emblem, STAR FURY in cyan-to-pink, and the tagline
+    const e0 = ease(t / 0.6); g.save(); g.globalAlpha = e0; if (!MainMenu.emblem) { MainMenu.emblem = new Image(); MainMenu.emblem.src = "assets/starfury.png"; }
+    if (MainMenu.emblem.complete) g.drawImage(MainMenu.emblem, 40, 24, 96, 96);
+    const tw = measure(g, "STAR FURY", 84), lg = g.createLinearGradient(150, 0, 150 + tw, 0); lg.addColorStop(0, "#7ff3ff"); lg.addColorStop(0.5, "#b9a6ff"); lg.addColorStop(1, "#ff8ac8");
+    g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 10; g.shadowOffsetY = 3; g.font = `${Math.trunc(84 * 0.92)}px SFAnton, sans-serif`; g.textBaseline = "top"; g.fillStyle = lg; g.fillText("STAR FURY", 150, 24); g.restore();
+    drawText(g, "O R B I T A L   C O M B A T", 154, 104, 18, [150, 175, 215], "topleft", e0, "small");
+    g.fillStyle = "rgba(0,240,255,.55)"; g.fillRect(40, 140, 360 * e0, 2);
+    // the list
+    this.items.forEach((k, i) => {
+      const e = ease((t - 0.15 - i * 0.05) / 0.35), y = 168 + i * 48, hot = this.sel === i, hit = p.x >= 30 && p.x <= 470 && p.y >= y - 4 && p.y <= y + 40, ox = (1 - e) * -60;
+      if (hit && p.moved && this.sel !== i) { this.sel = i; this.app.audio.play("move", 0.4); }
+      g.save(); g.globalAlpha = e; g.translate(ox, 0);
+      if (hot) {
+        const gr = g.createLinearGradient(40, 0, 440, 0); gr.addColorStop(0, "rgba(0,170,220,.55)"); gr.addColorStop(1, "rgba(0,80,150,.12)");
+        g.beginPath(); g.moveTo(48, y - 2); g.lineTo(450, y - 2); g.lineTo(438, y + 38); g.lineTo(36, y + 38); g.closePath(); g.fillStyle = gr; g.fill(); g.strokeStyle = rgb(C.CYAN, .95); g.lineWidth = 2; g.stroke();
+        g.fillStyle = rgb(C.CYAN); g.fillRect(36, y - 2, 5, 40);
+      }
+      g.restore();
+      drawText(g, String(i + 1).padStart(2, "0"), 62 + ox, y + 10, 16, hot ? C.CYAN : [90, 110, 160], "topleft", e, "small");
+      drawText(g, k, 106 + ox + (hot ? 6 : 0), y + 3, 28, hot ? C.WHITE : [190, 205, 240], "topleft", e, "ui");
+      const sub = this.sub(k); if (sub && hot) drawText(g, sub, 440 + ox, y + 11, 16, C.CYAN, "topright", e, "small");
       if (hit && p.clicked) this.pick(i);
     });
-    let x = 84; this.more.forEach((k, j) => {
-      const i = 4 + j, e = ease((t - 0.7 - j * 0.07) / 0.4), hot = this.sel === i, w = measure(g, k, 26) + 26, y = 566, hit = p.x >= x - 8 && p.x <= x + w - 8 && p.y >= y - 8 && p.y <= y + 52;
-      if (hit && p.moved) this.sel = i;
-      g.fillStyle = hot ? "rgba(0,240,255,.22)" : "rgba(10,14,40,.55)"; g.strokeStyle = hot ? rgb(C.CYAN) : "rgba(110,125,190,.5)"; g.lineWidth = 1.5; g.globalAlpha = e; g.beginPath(); g.roundRect(x - 8, y - 6, w, 54, 12); g.fill(); g.stroke(); g.globalAlpha = 1;
-      drawText(g, k, x + 5, y + 6, 26, hot ? C.WHITE : [170, 185, 225], "topleft", e); if (hit && p.clicked) this.pick(i); x += w + 12;
-    });
-    drawText(g, `CREDITS ${this.app.save.d.credits}`, 84, LH - 56, 24, C.YELLOW, "topleft", e0); drawText(g, "ARROWS / WASD + ENTER, OR CLICK", 84, LH - 28, 15, [110, 125, 170], "topleft", e0, "small");
-    drawText(g, "v1.0  NEXTGINE", LW - 24, LH - 28, 15, [110, 125, 170], "topright", e0, "small");
+    // pilot record
+    const px = LW - 24 - 350, py = LH - 50 - 150, gs = d.story || 0, rows = [["STORY", `${Math.min(22, gs)} / 22`], ["LEVELS CLEARED", `${d.cleared} / ${C.LEVEL_COUNT}`], ["BEST SCORE", (d.best || 0).toLocaleString("en-US")], ["CREDITS", `${d.credits}`]];
+    g.save(); g.globalAlpha = ease((t - 0.5) / 0.5); panel(g, px, py, 350, 150, 12, "rgba(0,240,255,.35)", 0.82); drawText(g, "PILOT RECORD", px + 18, py + 14, 15, C.CYAN, "topleft", 1, "small");
+    rows.forEach(([a, b], j) => { drawText(g, a, px + 18, py + 42 + j * 26, 17, [160, 178, 215], "topleft", 1, "small"); drawText(g, b, px + 332, py + 40 + j * 26, 19, j === 3 ? C.YELLOW : C.WHITE, "topright", 1, "ui"); }); g.restore();
+    drawText(g, "UP / DOWN  select      ENTER  confirm      or click / tap", 40, LH - 34, 16, [120, 140, 185], "topleft", e0, "small");
+    drawText(g, "by Aryan Wankhede", LW - 24, LH - 22, 15, [120, 140, 185], "bottomright", e0, "small");
     const bn = cloud.banner(); if (bn) { const txt = [bn.title, bn.text].filter(Boolean).join(" - ").slice(0, 110), w = Math.min(LW - 120, measure(g, txt, 22) + 60); panel(g, LW - 24 - w, 150, w, 44, 12, "rgba(255,220,60,.5)", 0.85); drawText(g, txt, LW - 24 - w / 2, 162, 22, C.YELLOW, "midtop"); }
-    if (this.noteT > 0) { this.noteT -= this.dt || 0.016; drawText(g, this.note, 84, LH - 96, 24, C.RED, "topleft"); }
+    if (this.noteT > 0) { this.noteT -= this.dt || 0.016; drawText(g, this.note, 40, LH - 70, 24, C.RED, "topleft"); }
     accountChip(g, p, this.app, e0);
     p.clicked = false; p.moved = false;
   }
