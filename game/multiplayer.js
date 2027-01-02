@@ -59,7 +59,7 @@ export class CoopHost extends Mixin(GameScene) {
     dt = Math.min(dt, 0.05); this.paused = false;
     if (this.deadT !== null) { super.update(dt); if (this.over) this.finish(); return; }
     const m = this.mate, i = this.in;
-    if (m.alive) { m.update(dt, this, [i.mx || 0, i.my || 0], !!i.f); if ((i.b | 0) > this.bombSeen) { this.bombSeen = i.b; this.mateBomb(); } }
+    if (m.alive) { const n0 = this.pbullets.length; m.update(dt, this, [i.mx || 0, i.my || 0], !!i.f); for (let k = n0; k < this.pbullets.length; k++) this.pbullets[k].owner = 2; if ((i.b | 0) > this.bombSeen) { this.bombSeen = i.b; this.mateBomb(); } }
     super.update(dt); this.mateCollide();
     this.sendT -= dt; if (this.sendT <= 0) { this.sendT = 1 / 20; this.snapshot(); }
     if (this.over) this.finish();
@@ -99,7 +99,13 @@ export class CoopGuest extends Mixin(GameScene) {
   update(dt) {
     dt = Math.min(dt, 0.05); this.t += dt; this._dt = dt; this.paused = false; const inp = this.app.input, p = this.player, mv = inp.move();
     for (const ev of inp.events()) if (ev === "bomb") this.bombN++;
-    if (p.alive) p.update(dt, this, mv, false); else { p.vx = p.vy = 0; }
+    if (p.alive) {                                                   // own shots appear at once; the host still decides what they hit
+      const n0 = this.pbullets.length; p.update(dt, this, mv, inp.firing());
+      for (let k = n0; k < this.pbullets.length; k++) { this.pbullets[k].owner = 2; this.pbullets[k]._local = true; }
+    } else { p.vx = p.vy = 0; }
+    for (const b of this.pbullets) if (b._local && b.alive) {
+      b.update(dt, this); for (const e of this.enemies) { const dx = e.x - b.x, dy = e.y - b.y, dz = e.z - b.z, r = (e.radius || 1.5) + b.radius; if (dx * dx + dy * dy < r * r && Math.abs(dz) < r + 6 && !b.pierce) { b.alive = false; break; } }
+    }
     this.mate.age += dt; this.mate.inv = Math.max(0, this.mate.inv - dt); this.mate.flash = Math.max(0, this.mate.flash - dt * 6);
     this.dec.advance(dt); for (const name of LISTS) if (this[name].some((e) => !e.alive)) this[name] = this[name].filter((e) => e.alive);
     const mp = this.path.get(performance.now() / 1000); if (mp) { this.mate.x = mp[0]; this.mate.y = mp[1]; }
