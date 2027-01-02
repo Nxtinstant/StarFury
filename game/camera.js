@@ -117,7 +117,7 @@ export class Camera {
     const lit = (this.lights.length && this._litN < 6 && this.perf < 2) ? this._lightAt(x, y, z) : null; if (lit) this._litN++;
     const v = 105 / 255 * clamp(o.flash || 0, 0, 1);
     this.q.push([zz, -1, name, [x, y, z], new Float32Array([rot[0], rot[3], rot[6], rot[1], rot[4], rot[7], rot[2], rot[5], rot[8]]), scale, alpha,
-      [v + (lit ? lit[0] / 255 : 0), v + (lit ? lit[1] / 255 : 0), v + (lit ? lit[2] / 255 : 0)], o.base || null, o.accent || null]);
+      [v + (lit ? lit[0] / 255 : 0), v + (lit ? lit[1] / 255 : 0), v + (lit ? lit[2] / 255 : 0)], o.base || null, o.accent || null, o.ice || 0, o.seed || 0]);
   }
   /** A soft round light of any colour. */
   addGlow(color, x, y, z, units, level = 1) {
@@ -254,6 +254,6 @@ export class Camera {
     this.sky(); this.clouds(); this.stars_(); this.live();
     if (this.fg.length && this.time - this.fgT < 0.25) this._drawFg();
     this.q.sort((a, b) => b[0] - a[0]);
-    for (const it of this.q) { if (it[1] === -1) { rd.drawMesh(it[2], it[3], this, { rot: it[4], scale: it[5], alpha: it[6], tint: it[7], base: it[8], accent: it[9] }); continue; } rd.quad(it[1], it[2], it[3], it[4], it[5], it[6], it[7], it[8], it[9], it[10], it[11], null, it[12]); }
+    for (const it of this.q) { if (it[1] === -1) { rd.drawMesh(it[2], it[3], this, { rot: it[4], scale: it[5], alpha: it[6], tint: it[7], base: it[8], accent: it[9], ice: it[10], seed: it[11] }); continue; } rd.quad(it[1], it[2], it[3], it[4], it[5], it[6], it[7], it[8], it[9], it[10], it[11], null, it[12]); }
   }
 }

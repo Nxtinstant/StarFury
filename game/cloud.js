@@ -23,7 +23,7 @@ const inRanges = (n, r) => (r || []).some((x) => Array.isArray(x) && x.length ==
 class Cloud {
   constructor() {
     this.cfg = structuredClone(DEFAULT); this.v = 0; this.online = false; this.admin = false; this.kick = null; this.pending = []; this.first = true; this.opsGet = null; this.opsSet = null;
-    this.cid = rand(8); this.modeFn = () => "menu"; this.done = ""; this.boards = {}; this.timer = 0; this.error = "";
+    this.skew = 0; this.cid = rand(8); this.modeFn = () => "menu"; this.done = ""; this.boards = {}; this.timer = 0; this.error = "";
     this.auth = store.get();
   }
   get base() { return BASE; }
@@ -89,6 +89,7 @@ class Cloud {
     try {
       const done = this.done; this.done = "";
       const d = await this.get(`/api/state?v=${this.v}&wait=0&c=${this.cid}&m=${encodeURIComponent(this.modeFn() || "menu")}&d=${done}`);
+      if (typeof d.now === "number") this.skew = d.now * 1000 - Date.now();
       this.online = true; this.kick = d.kick && typeof d.kick === "object" ? String(d.kick.text || "Removed from the game") : null;
       if (d.same || !d.cfg) return;
       const cfg = { ...structuredClone(DEFAULT), ...d.cfg }, old = this.cfg;
@@ -101,6 +102,13 @@ class Cloud {
     } catch (_) { this.online = false; }
   }
   drain() { const o = this.pending; this.pending = []; return o; }
+
+  /** The time according to the game server (so changing the phone's clock does not open Sunday early). */
+  now() { return Date.now() + this.skew; }
+  /** Story and Levels are open on Sundays only. */
+  sunday() { return new Date(this.now()).getDay() === 0; }
+  /** Events that are switched on and running now. */
+  events() { const n = this.now() / 1000; return (this.cfg.events || []).filter((e) => e && e.on && (!e.start || e.start <= n) && (!e.end || n <= e.end)); }
 
   // ---------------------------------------------------------------- what the game asks (an admin always gets through)
   maintenance() { const m = this.cfg.maintenance; return !this.admin && !!m.on ? String(m.text || "The game is being updated. Please come back soon.") : null; }

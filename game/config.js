@@ -14,7 +14,7 @@ export const QUALITY = {
 };
 export function ramp(wave) {
   const k = Math.max(0, wave - 1);
-  return { hp: Math.min(3.2, 0.85 + 0.07 * k), count: Math.min(2.3, 0.80 + 0.07 * k), fire: Math.min(2.2, 0.75 + 0.06 * k), dmg: Math.min(1.7, 0.85 + 0.04 * k), speed: Math.min(1.5, 1.0 + 0.03 * k) };
+  return { hp: Math.min(4.6, 1.05 + 0.11 * k), count: Math.min(3.0, 1.0 + 0.10 * k), fire: Math.min(3.0, 0.95 + 0.09 * k), dmg: Math.min(2.4, 1.05 + 0.06 * k), speed: Math.min(1.8, 1.05 + 0.04 * k) };
 }
 export const LEVEL_COUNT = 600;
 export const levelRamp = (level) => ramp(1 + Math.trunc((level - 1) * 0.12));

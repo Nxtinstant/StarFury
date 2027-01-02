@@ -1,6 +1,8 @@
 // Online co-op: the host runs the whole battle, the guest sends its controls and draws what the host describes (about 14 times a second).
 import { LW, LH } from "../render.js";
 import { drawText, rgb, panel, heading } from "./ui.js";
+import { cloud } from "./cloud.js";
+import { eventsProgress } from "./events.js";
 import * as C from "./config.js";
 import { Player, Boss } from "./entities.js";
 import { GameScene } from "./game.js";
@@ -193,7 +195,7 @@ export class Joining extends Base {
 
 export class CoopEnd extends Base {
   constructor(app, score, wave) {
-    super(app); this.score = score; this.wave = wave; const sv = app.save; sv.d.coopBest = Math.max(sv.d.coopBest || 0, score); this.earned = sv.earn(score, 1); app.audio.stopMusic(); app.audio.play("gameover");
+    super(app); this.score = score; this.wave = wave; const sv = app.save; sv.d.coopBest = Math.max(sv.d.coopBest || 0, score); this.earned = sv.earn(score, 1); cloud.submit("coop", score); eventsProgress(app, "coop", score); app.audio.stopMusic(); app.audio.play("gameover");
   }
   keys(k) { if (k.includes("Enter") || k.includes("Escape")) this.app.menu(); }
   drawHud(g) {

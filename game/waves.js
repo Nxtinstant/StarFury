@@ -17,7 +17,7 @@ export class WaveManager {
   _snipers(n) { n = Math.min(4, Math.max(1, Math.round(n * this.g.diff.count * 0.7))); return Array.from({ length: n }, (_, i) => [i * 1.6, () => new Sniper((i % 2 ? -1 : 1) * uniform(8, 13), uniform(-3, 4), C.SPAWN_Z, this.g)]); }
   _rocks(n) {
     n = Math.min(10, Math.max(3, Math.trunc(n * this.g.diff.count)));
-    return Array.from({ length: n }, (_, i) => { const Cls = (this.g.diff.hp > 0.9 && i % 4 === 3) ? Comet : Asteroid; return [i * 0.55, () => new Cls(uniform(-C.PLAY_X, C.PLAY_X), uniform(-C.PLAY_Y, C.PLAY_Y), C.SPAWN_Z, this.g)]; });
+    return Array.from({ length: n }, (_, i) => { const Cls = (i % 3 === 2 || (this.wave > 3 && i % 5 === 1)) ? Comet : Asteroid; return [i * 0.55, () => new Cls(uniform(-C.PLAY_X, C.PLAY_X), uniform(-C.PLAY_Y, C.PLAY_Y), C.SPAWN_Z, this.g)]; });
   }
   _build() {
     const old = rng.f; try { this._build2(); } finally { rng.f = old; }
@@ -32,8 +32,8 @@ export class WaveManager {
     }
     const pool = [this._line, this._vee, this._snake, this._rocks]; if (fighters) pool.push(this._fighters);
     const small = new Set([this._fighters, this._interceptors, this._bombers, this._snipers]);
-    if (s >= 3) pool.push(this._interceptors); if (s >= 6) pool.push(this._snipers); if (s >= 9) pool.push(this._bombers);
-    let groups = 2 + Math.floor(s / 3), gap = [2.6, 4.0]; let t = 0.5;
+    if (s >= 2) pool.push(this._interceptors); if (s >= 4) pool.push(this._snipers); if (s >= 6) pool.push(this._bombers);
+    let groups = 3 + Math.floor(s / 2.5), gap = [1.8, 3.0]; let t = 0.5;
     if (this.levelMode) { groups = Math.min(52, 20 + Math.floor(this.wave / 5)) - (this.bossWave ? 6 : 0); gap = [2.8, 4.0]; }
     for (let i = 0; i < groups; i++) {
       const maker = choice(pool), size = !small.has(maker) ? 4 + Math.floor(s / 2) : 1 + Math.floor(s / 3);

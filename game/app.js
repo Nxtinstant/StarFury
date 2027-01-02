@@ -12,7 +12,8 @@ import { applyLanguage } from "./i18n.js";
 import { applyAccess } from "./access.js";
 import { Save, MainMenu, LevelEnd, pauseMenu } from "./menu.js";
 import { cloud } from "./cloud.js";
-import { overlays } from "./cloudui.js";
+import { overlays, LoginScene } from "./cloudui.js";
+import { eventsProgress } from "./events.js";
 
 export class App {
   constructor(canvas) {
@@ -40,7 +41,7 @@ export class App {
   profile() { this.save = new Save(window.pilot?.id); this.audio.master = this.save.d.volume ?? 0.8; this.loadout = makeLoadout(this.data, this.save.d.owned, this.save.d.equipped); this.best = this.save.d.best; this.applySettings(); }
   /** The save was replaced by the account's progress: pick up its ship, best score and settings. */
   refreshProfile() { const d = this.save.d; this.audio.master = d.volume ?? 0.8; this.loadout = makeLoadout(this.data, d.owned, d.equipped); this.best = d.best; this.applySettings(); if (this.scene instanceof MainMenu) this.menu(); }
-  menu() { this.pointer.clicked = false; this.input.pressed.length = 0; this.scene = new MainMenu(this); }
+  menu() { this.pointer.clicked = false; this.input.pressed.length = 0; this.scene = cloud.user ? new MainMenu(this) : new LoginScene(this); }
   start() { this.loadout = makeLoadout(this.data, this.save.d.owned, this.save.d.equipped); this.scene = new GameScene(this, "endless"); }
   startLevel(n) { this.loadout = makeLoadout(this.data, this.save.d.owned, this.save.d.equipped); this.scene = new GameScene(this, "levels", n); }
   levelEnd(s, won) { if (this.scene !== s) return; this.scene = new LevelEnd(this, s.level, won, s.score); }
@@ -48,7 +49,9 @@ export class App {
   finishRun(s) {
     if (s.paid) return; s.paid = true; const sv = this.save; sv.d.best = Math.max(sv.d.best, s.score); this.best = sv.d.best;
     s.earned = sv.earn(s.score, this.loadout.salvage); sv.save();
-    if (s.mode === "endless") cloud.submit("endless", s.score); else if (s.mode === "levels") cloud.submit("levels", sv.d.cleared); cloud.done = s.mode === "coop" || s.constructor.name.startsWith("Coop") ? "coop" : s.mode || "";
+    const coop = s.constructor.name.startsWith("Coop"), mode = coop ? "coop" : s.mode;
+    if (mode === "endless") cloud.submit("endless", s.score); else if (mode === "levels") cloud.submit("levels", sv.d.cleared);
+    eventsProgress(this, mode, s.score); cloud.done = mode || "";
   }
   pointerEvents() {
     const rd = this.rd, p = this.pointer;

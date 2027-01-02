@@ -52,7 +52,7 @@ for (const heal of [true, false]) {
   const g = new GameScene(app, "story", 1); app.scene = g; g.score = 1234; g.endMission(true, ""); if (sv.d.story !== 1 || sv.d.story_best["1"] !== 1234 || !missionOpen(sv, 2) || missionOpen(sv, 3)) fails.push("progress wrong " + JSON.stringify(sv.d.story));
   if (!(app.scene instanceof MissionEnd) || !app.scene.items.some((i) => i[0] === "NEXT MISSION")) fails.push("end scene wrong");
   const s2 = new StorySelect(app); if (s2.sel !== 2) fails.push("select starts at next open mission");
-  if (storyRamp(1).hp !== 0.85 + 0.07 * 5 || CAST.NOVA[0] !== "Lt. Nair") fails.push("ramp/cast");
+  if (Math.abs(storyRamp(1).hp - 1.6) > 1e-9 || CAST.NOVA[0] !== "Lt. Nair") fails.push("ramp/cast");
 }
 console.log("sounds used:", Object.keys(sounds).sort().join(", "));
 if (fails.length) { console.log("FAILURES:\n" + fails.join("\n")); process.exit(1); }

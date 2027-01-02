@@ -76,3 +76,27 @@ function applyOp(app, op) {
   else if (op.action === "gift" && op.item && !d.owned.includes(op.item)) d.owned.push(op.item);
   app.save.save(); app.loadout = app.loadout; app.notes.push({ text: op.action === "gift" ? "A GIFT ARRIVED IN YOUR HANGAR" : "YOUR CREDITS WERE UPDATED", t: 6 });
 }
+
+/** Shown until the player signs in with Google: there is no guest play. */
+export class LoginScene {
+  constructor(app) { this.app = app; this.st = new Stage(app); this.t = 0; this.busy = false; }
+  update(dt) { this.t += dt; this.st.update(dt); for (const c of this.app.input.pressed.splice(0)) if (c === "Enter" || c === "Space") this.go(); }
+  go() { if (this.busy) return; this.busy = true; cloud.login().catch(() => { this.busy = false; cloud.error = "Could not open the sign-in page."; }); }
+  draw() { this.st.draw(Math.min(10, 6.5 + (LW - 1280) / 140), 0.3); }
+  drawHud(g) {
+    g.clearRect(0, 0, LW, LH); const p = this.app.pointer, e = Math.min(1, this.t / 0.7); g.fillStyle = "rgba(2,5,18,.55)"; g.fillRect(0, 0, LW, LH);
+    g.save(); g.globalAlpha = e;
+    if (!MainMenu.emblem) { MainMenu.emblem = new Image(); MainMenu.emblem.src = "assets/starfury.png"; }
+    const cx = LW / 2; if (MainMenu.emblem.complete) g.drawImage(MainMenu.emblem, cx - 70, 70, 140, 140);
+    const tw = measure(g, "STAR FURY", 110), lg = g.createLinearGradient(cx - tw / 2, 0, cx + tw / 2, 0); lg.addColorStop(0, "#7ff3ff"); lg.addColorStop(0.5, "#b9a6ff"); lg.addColorStop(1, "#ff8ac8");
+    g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 12; g.shadowOffsetY = 3; g.font = `${Math.trunc(110 * 0.92)}px SFAnton, sans-serif`; g.textBaseline = "top"; g.textAlign = "center"; g.fillStyle = lg; g.fillText("STAR FURY", cx, 216); g.restore();
+    drawText(g, "O R B I T A L   C O M B A T", cx, 330, 20, [150, 175, 215], "midtop", e, "small");
+    panel(g, cx - 330, 390, 660, 190, 22);
+    drawText(g, "SIGN IN TO PLAY", cx, 408, 34, C.WHITE, "midtop");
+    drawText(g, "Your progress is saved to your account, so it follows you to any device.", cx, 456, 20, [170, 185, 220], "midtop", 1, "small");
+    if (btn(g, p, this.busy ? "OPENING GOOGLE..." : "SIGN IN WITH GOOGLE", cx - 230, 500, 460, 60, true, true, 28)) this.go();
+    if (cloud.error) drawText(g, String(cloud.error).slice(0, 90), cx, 600, 20, C.RED, "midtop", 1, "small");
+    drawText(g, "by Aryan Wankhede", LW - 24, LH - 22, 15, [120, 140, 185], "bottomright", e, "small");
+    p.clicked = false;
+  }
+}

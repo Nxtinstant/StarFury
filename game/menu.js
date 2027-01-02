@@ -13,6 +13,7 @@ import { TutorialScene, TutorialOffer } from "./tutorial.js";
 import { cloud, progress } from "./cloud.js";
 import { LeaderboardScreen, accountChip } from "./cloudui.js";
 import { AboutScene } from "./about.js";
+import { EventsScreen } from "./events.js";
 
 export class Save {
   constructor(id) {
@@ -57,11 +58,13 @@ export const btn = (g, p, label, x, y, w, h, on = true, hot = false, fs = 30) =>
 export class MainMenu {
   constructor(app) {
     this.app = app; this.st = new Stage(app); this.sel = 0; this.t = 0;
-    this.main = ["STORY", "LEVELS", "PLAY ENDLESS", "CO-OP ONLINE"]; this.more = ["SHOP", "TUTORIAL", "HOW TO PLAY", "SETTINGS", "LEADERBOARD", "ABOUT"]; this.items = [...this.main, ...this.more];
+    
     app.audio.stopMusic(); app.syncBackground(1, true);
   }
+  /** Story and Levels appear on Sundays only; Events appear while the game has one running. */
+  get items() { const a = []; if (cloud.sunday()) a.push("STORY", "LEVELS"); a.push("PLAY ENDLESS", "CO-OP ONLINE", "SHOP", "TUTORIAL"); if (cloud.events().length) a.push("EVENTS"); a.push("LEADERBOARD", "HOW TO PLAY", "SETTINGS", "ABOUT"); return a; }
   update(dt) {
-    this.t += dt; this.st.update(dt); const a = this.app, n = this.items.length;
+    this.t += dt; this.st.update(dt); const a = this.app, n = this.items.length; if (this.sel >= n) this.sel = n - 1;
     for (const c of a.input.pressed.splice(0)) {
       if (c === "ArrowUp" || c === "KeyW") { this.sel = (this.sel + n - 1) % n; a.audio.play("move", 0.5); }
       else if (c === "ArrowDown" || c === "KeyS") { this.sel = (this.sel + 1) % n; a.audio.play("move", 0.5); }
@@ -74,9 +77,10 @@ export class MainMenu {
     this.go(k);
   }
   go(k) {
-    const a = this.app, mode = { "STORY": "story", "LEVELS": "levels", "PLAY ENDLESS": "endless", "CO-OP ONLINE": "coop" }[k], shut = mode && cloud.modeClosed(mode);
+    const a = this.app, mode = { "STORY": "story", "LEVELS": "levels", "PLAY ENDLESS": "endless", "CO-OP ONLINE": "coop" }[k], shut = (mode === "story" || mode === "levels") && !cloud.sunday() ? "Story and Levels open on Sundays" : mode && cloud.modeClosed(mode);
     if (shut) { this.note = shut; this.noteT = 3; a.audio.play("hit", 0.4); return; }
     if (k === "LEADERBOARD") { a.scene = new LeaderboardScreen(a); return; }
+    if (k === "EVENTS") { a.scene = new EventsScreen(a); return; }
     if (k === "ABOUT") { a.scene = new AboutScene(a); return; }
     if (k === "STORY") openStory(a); else if (k === "LEVELS") a.scene = new LevelSelect(a); else if (k === "PLAY ENDLESS") a.start(); else if (k === "SHOP") a.scene = new Shop(a); else if (k === "SETTINGS") a.scene = new Settings(a);
     else if (k === "CO-OP ONLINE") a.scene = new MultiplayerMenu(a); else if (k === "TUTORIAL") a.scene = new TutorialScene(a); else if (k === "HOW TO PLAY") a.scene = new HowTo(a);
@@ -84,7 +88,7 @@ export class MainMenu {
   draw() { const s = this.st.ship; this.st.draw(Math.min(9.5, 5 + (LW - 1280) / 160), 0.9 + Math.sin(this.t * 0.9) * 0.25); }
   sub(k) {
     const d = this.app.save.d;
-    return k === "STORY" ? `MISSION ${Math.min(22, (+d.story || 0) + 1)} OF 22` : k === "LEVELS" ? `LEVEL ${Math.min(600, d.cleared + 1)}` : k === "PLAY ENDLESS" ? `BEST ${d.best.toLocaleString("en-US")}` : k === "CO-OP ONLINE" ? "FLY WITH A FRIEND" : "";
+    return k === "STORY" ? `MISSION ${Math.min(22, (+d.story || 0) + 1)} OF 22` : k === "LEVELS" ? `LEVEL ${Math.min(600, d.cleared + 1)}` : k === "PLAY ENDLESS" ? `BEST ${d.best.toLocaleString("en-US")}` : k === "EVENTS" ? `${cloud.events().length} RUNNING` : k === "CO-OP ONLINE" ? "FLY WITH A FRIEND" : "";
   }
   drawHud(g) {
     g.clearRect(0, 0, LW, LH); const p = this.app.pointer, t = this.t, d = this.app.save.d, ease = (x) => 1 - (1 - Math.max(0, Math.min(1, x))) ** 3;
@@ -98,8 +102,9 @@ export class MainMenu {
     drawText(g, "O R B I T A L   C O M B A T", 154, 104, 18, [150, 175, 215], "topleft", e0, "small");
     g.fillStyle = "rgba(0,240,255,.55)"; g.fillRect(40, 140, 360 * e0, 2);
     // the list
-    this.items.forEach((k, i) => {
-      const e = ease((t - 0.15 - i * 0.05) / 0.35), y = 168 + i * 48, hot = this.sel === i, hit = p.x >= 30 && p.x <= 470 && p.y >= y - 4 && p.y <= y + 40, ox = (1 - e) * -60;
+    const items = this.items, step = items.length > 10 ? 42 : 48;
+    items.forEach((k, i) => {
+      const e = ease((t - 0.15 - i * 0.05) / 0.35), y = 168 + i * step, hot = this.sel === i, hit = p.x >= 30 && p.x <= 470 && p.y >= y - 3 && p.y <= y + step - 6, ox = (1 - e) * -60;
       if (hit && p.moved && this.sel !== i) { this.sel = i; this.app.audio.play("move", 0.4); }
       g.save(); g.globalAlpha = e; g.translate(ox, 0);
       if (hot) {
@@ -114,9 +119,10 @@ export class MainMenu {
       if (hit && p.clicked) this.pick(i);
     });
     // pilot record
-    const px = LW - 24 - 350, py = LH - 50 - 150, gs = d.story || 0, rows = [["STORY", `${Math.min(22, gs)} / 22`], ["LEVELS CLEARED", `${d.cleared} / ${C.LEVEL_COUNT}`], ["BEST SCORE", (d.best || 0).toLocaleString("en-US")], ["CREDITS", `${d.credits}`]];
+    const px = LW - 24 - 350, py = LH - 50 - 150, gs = d.story || 0, rows = cloud.sunday() ? [["STORY", `${Math.min(22, gs)} / 22`], ["LEVELS CLEARED", `${d.cleared} / ${C.LEVEL_COUNT}`], ["BEST SCORE", (d.best || 0).toLocaleString("en-US")], ["CREDITS", `${d.credits}`]] : [["BEST SCORE", (d.best || 0).toLocaleString("en-US")], ["CO-OP BEST", (d.coopBest || 0).toLocaleString("en-US")], ["EVENTS WON", `${(d.eventsDone || []).length}`], ["CREDITS", `${d.credits}`]];
     g.save(); g.globalAlpha = ease((t - 0.5) / 0.5); panel(g, px, py, 350, 150, 12, "rgba(0,240,255,.35)", 0.82); drawText(g, "PILOT RECORD", px + 18, py + 14, 15, C.CYAN, "topleft", 1, "small");
     rows.forEach(([a, b], j) => { drawText(g, a, px + 18, py + 42 + j * 26, 17, [160, 178, 215], "topleft", 1, "small"); drawText(g, b, px + 332, py + 40 + j * 26, 19, j === 3 ? C.YELLOW : C.WHITE, "topright", 1, "ui"); }); g.restore();
+    if (!cloud.sunday()) drawText(g, "STORY AND LEVELS OPEN EVERY SUNDAY", 40, LH - 62, 16, C.CYAN, "topleft", e0, "small");
     drawText(g, "UP / DOWN  select      ENTER  confirm      or click / tap", 40, LH - 34, 16, [120, 140, 185], "topleft", e0, "small");
     drawText(g, "by Aryan Wankhede", LW - 24, LH - 22, 15, [120, 140, 185], "bottomright", e0, "small");
     const bn = cloud.banner(); if (bn) { const txt = [bn.title, bn.text].filter(Boolean).join(" - ").slice(0, 110), w = Math.min(LW - 120, measure(g, txt, 22) + 60); panel(g, LW - 24 - w, 150, w, 44, 12, "rgba(255,220,60,.5)", 0.85); drawText(g, txt, LW - 24 - w / 2, 162, 22, C.YELLOW, "midtop"); }

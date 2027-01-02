@@ -217,20 +217,44 @@ void main() {
   outc = finish(shade(N, alb, shin, metal, emis, ao, 0.5, (0.55 - 0.25 * metal) * 0.55));
 }`;
 const ROCK_FS = MHEAD + `
+uniform float uIce, uSeed;
+vec2 worley(vec3 p) {
+  vec3 i = floor(p), f = fract(p); float d1 = 9.0, d2 = 9.0;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec3 g = vec3(float(x), float(y), float(z)), o = vec3(hash3(i + g), hash3(i + g + 7.7), hash3(i + g + 13.1));
+    vec3 r = g + o - f; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return vec2(sqrt(d1), sqrt(d2));
+}
+float crater(vec3 P) {
+  vec2 w = worley(P * 1.9); float bowl = 1.0 - smoothstep(0.0, 0.42, w.x), rim = exp(-pow((w.x - 0.44) / 0.07, 2.0));
+  return -0.9 * bowl + 0.55 * rim + 0.22 * fbm3(P * 4.5);
+}
 void main() {
-  vec3 N = normalize(vN);
-  vec3 P = vP, g = vec3(vnoise(P * 6.0), vnoise(P * 6.0 + 31.7), vnoise(P * 6.0 + 77.1)) - 0.5;
-  N = normalize(N + g * 0.45);
-  float rad = length(P), n1 = fbm3(P * 3.5), n2 = fbm3(P * 2.2 + 5.0), fleck = vnoise(P * 34.0);
-  vec3 alb = vec3(0.17, 0.15, 0.14) * (0.55 + n1);
-  float rust = smoothstep(0.52, 0.70, n2);
-  alb = mix(alb, vec3(0.40, 0.19, 0.09) * (0.6 + 0.6 * n1), rust);
-  float cav = clamp((rad - 0.62) * 2.6, 0.0, 1.0);
-  alb *= 0.55 + 0.45 * cav;
+  vec3 N = normalize(vN), P = vP + uSeed;
+  vec3 Q = vP;
+  float rad = length(Q);
+  // craters: a bowl with a raised rim, found by sampling the height at three nearby points (smooth, no blocky derivatives)
+  float h0 = crater(P); vec3 t1 = normalize(cross(N, vec3(0.0, 1.0, 0.013))), t2 = cross(N, t1);
+  float e = 0.045, h1 = crater(P + t1 * e), h2 = crater(P + t2 * e);
+  vec3 grad = ((h1 - h0) * t1 + (h2 - h0) * t2) / e;
+  N = normalize(N - 0.10 * grad);
+  vec2 w1 = worley(P * 1.9); float bowl1 = 1.0 - smoothstep(0.0, 0.42, w1.x), rim1 = exp(-pow((w1.x - 0.44) / 0.07, 2.0)), bowl2 = 0.0, rim2 = 0.0;
+  float n1 = fbm3(P * 3.5), n2 = fbm3(P * 2.2 + 5.0), fleck = vnoise(P * 16.0), dust = fbm3(P * 6.0);
+  vec3 alb = mix(vec3(0.16, 0.14, 0.13), vec3(0.27, 0.23, 0.19), n1);                // dark stone with lighter patches
+  alb = mix(alb, vec3(0.40, 0.19, 0.09) * (0.6 + 0.6 * n1), smoothstep(0.54, 0.72, n2) * 0.8);   // rusty iron
+  alb = mix(alb, alb * 1.5 + 0.04, bowl1 * 0.35 * dust);                              // dust settled on crater floors
+  alb *= 0.78 + 0.44 * dust;
   float shin = 46.0, metal = 0.10;
-  if (fleck > 0.86) { alb = vec3(0.75, 0.68, 0.50); metal = 0.95; shin = 140.0; }
-  float ao = (0.25 + 0.75 * cav) * (0.7 + 0.3 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  outc = finish(shade(N, alb, shin, metal, vec3(0.0), ao, 0.34, 0.5 * (0.55 - 0.25 * metal)));
+  if (fleck > 0.93) { alb = vec3(0.75, 0.68, 0.50); metal = 0.95; shin = 140.0; }
+  float ao = (0.30 + 0.70 * clamp(1.0 - 0.7 * bowl1 - 0.4 * bowl2, 0.0, 1.0)) * (0.7 + 0.3 * clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+  vec3 emis = vec3(0.0);
+  if (uIce > 0.5) {                                                                  // comet nucleus: black crust with bright ice showing through
+    float ice = smoothstep(0.58, 0.74, fbm3(P * 3.0 + 9.0) + 0.2 * rim1 + 0.15 * rim2);
+    alb = mix(alb * 0.40, vec3(0.62, 0.74, 0.86), ice); shin = mix(shin, 90.0, ice); metal = mix(metal, 0.05, ice);
+    emis = vec3(0.05, 0.11, 0.18) * (0.3 + ice);
+  }
+  outc = finish(shade(N, alb, shin, metal, emis, ao, 0.34, 0.5 * (0.55 - 0.25 * metal)));
 }`;
 const GEM_FS = MHEAD + `
 uniform vec3 uBase;
@@ -381,7 +405,7 @@ export class Renderer {
       gl.uniform3fv(u.uBase, o.base || m.base); gl.uniform3fv(u.uAccent, o.accent || m.accent); gl.uniform3fv(u.uGlow, m.glow);
       gl.uniform1i(u.uStripe, m.stripe); gl.uniform1f(u.uExt, m.ext);
       gl.uniform1f(u.uBump, 0.6 * (pos[2] - cam.cam[2]) / cam.f);
-    } else { gl.uniform1f(u.uBump, 0); if (m.kind === "crystal") gl.uniform3fv(u.uBase, o.base); }
+    } else { gl.uniform1f(u.uBump, 0); if (m.kind === "rock") { gl.uniform1f(u.uIce, o.ice || 0); gl.uniform1f(u.uSeed, o.seed || 0); } if (m.kind === "crystal") gl.uniform3fv(u.uBase, o.base); }
     gl.drawArrays(gl.TRIANGLES, m.first, m.count);
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null);
   }

@@ -30,9 +30,15 @@ export function bar(g, x, y, w, h, frac, color, back = [30, 24, 56]) {
 
 /** Glass panel used by the menus and the in-game HUD. */
 export const panel = (g, x, y, w, h, r = 14, edge = "rgba(120,150,240,.38)", a = 0.78) => {
+  const c = Math.min(r + 6, 22, h / 3, w / 3); // angled top-left and bottom-right corners
   g.save(); const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, `rgba(26,38,86,${a})`); gr.addColorStop(1, `rgba(7,11,32,${a})`);
-  g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); g.strokeStyle = edge; g.lineWidth = 1.5; g.stroke();
-  g.strokeStyle = "rgba(255,255,255,.10)"; g.beginPath(); g.moveTo(x + r, y + 1.5); g.lineTo(x + w - r, y + 1.5); g.stroke(); g.restore();
+  g.fillStyle = gr; g.beginPath(); g.moveTo(x + c, y); g.lineTo(x + w, y); g.lineTo(x + w, y + h - c); g.lineTo(x + w - c, y + h); g.lineTo(x, y + h); g.lineTo(x, y + c); g.closePath(); g.fill();
+  g.strokeStyle = edge; g.lineWidth = 1.5; g.stroke();
+  g.strokeStyle = "rgba(255,255,255,.10)"; g.beginPath(); g.moveTo(x + c, y + 1.5); g.lineTo(x + w - 2, y + 1.5); g.stroke();
+  // bright corner brackets
+  g.strokeStyle = "rgba(0,240,255,.85)"; g.lineWidth = 2.5; const k = Math.min(16, w / 4, h / 4);
+  g.beginPath(); g.moveTo(x, y + c + k); g.lineTo(x, y + c); g.lineTo(x + c, y); g.lineTo(x + c + k, y);
+  g.moveTo(x + w, y + h - c - k); g.lineTo(x + w, y + h - c); g.lineTo(x + w - c, y + h); g.lineTo(x + w - c - k, y + h); g.stroke(); g.restore();
 };
 
 /** Screen title with a glowing accent line under it. */

@@ -322,7 +322,7 @@ export class Asteroid extends Enemy {
     this.spin = [uniform(-1.6, 1.6), choice([-1, 1]) * uniform(1.2, 2.8), uniform(-1.4, 1.4)]; this.sway = uniform(0.8, 2.2); this.swayPh = uniform(0, 6.28);
   }
   draw(r) {
-    r.addMesh("asteroid" + (this.idx % AST_VARIANTS), this.x, this.y, this.z, mul3(rotX(this.rot[0] + 0.3), rotY(this.rot[1]), rotZ(this.rot[2])), this.scale * 0.95, { flash: this.flash });
+    r.addMesh("asteroid" + (this.idx % AST_VARIANTS), this.x, this.y, this.z, mul3(rotX(this.rot[0] + 0.3), rotY(this.rot[1]), rotZ(this.rot[2])), this.scale * 0.95, { flash: this.flash, ice: this.isComet ? 1 : 0, seed: this.idx * 1.7 + (this.swayPh || 0) });
   }
   update(dt, g) {
     this.move(dt); this.vx += Math.sin(this.age * 0.8 + this.swayPh) * this.sway * dt; this.vy += Math.cos(this.age * 0.6 + this.swayPh) * 0.6 * dt;
@@ -343,13 +343,18 @@ export class Comet extends Asteroid {
     this.x += Math.sin(this.age * 2.6 + this.swayPh) * this.weave * dt; this.y += Math.cos(this.age * 2.6 + this.swayPh) * this.weave * 0.45 * dt;
     if (this.z < 75) { this.vx += (p.x - this.x) * 0.55 * dt; this.vy += (p.y - this.y) * 0.4 * dt; this.vx *= 1 - 0.8 * dt; this.vy *= 1 - 0.8 * dt; }
     if (this.alive && this.z < 125 && Math.random() < 0.9 * g.fx.amount + 0.2)
-      for (const [col, sz, life] of [[ICE, 0.5, 0.7], [DUST, 0.32, 0.5]]) g.fx.emit([this.x + uniform(-.5, .5) * this.radius, this.y + uniform(-.5, .5) * this.radius, this.z + this.radius * 0.7], [7, 4, 12], col, sz * 1.4, life * 1.3, 0.6);
+      for (const [col, sz, life] of [[ICE, 0.5, 0.7], [DUST, 0.32, 0.5], [[255, 255, 255], 0.14, 0.9]]) g.fx.emit([this.x + uniform(-.5, .5) * this.radius, this.y + uniform(-.5, .5) * this.radius, this.z + this.radius * 0.7], [7, 4, 12], col, sz * 1.4, life * 1.3, 0.6);
   }
   draw(r) {
-    const s = this.radius, k = 0.85 + 0.15 * Math.sin(this.age * 9), n = 18;
-    for (let i = 1; i <= n; i++) { const f = i / n; r.addGlow(i % 3 ? ICE : DUST, this.x + f * 5.2 * s * this.tail, this.y + f * 3 * s * this.tail, this.z + s + f * 10 * s, s * (2.6 - 1.9 * f), 0.30 * (1 - f) ** 1.5 * k); }
-    r.addGlow(ICE, this.x, this.y, this.z + s * 0.3, s * 4.6, 0.38 * k); r.addGlow([235, 250, 255], this.x, this.y, this.z, s * 2.2, 0.16 * k);
-    super.draw(r); r.addGlow([200, 235, 255], this.x, this.y, this.z - s * 0.4, s * 3, 0.22 * k);
+    const s = this.radius, k = 0.85 + 0.15 * Math.sin(this.age * 9), n = 34, tl = this.tail;
+    // dust tail: wide, yellow-white, bends away from the flight line
+    for (let i = 1; i <= n; i++) { const f = i / n, bend = f * f; r.addGlow(i % 2 ? DUST : [255, 200, 140], this.x + (f * 4.2 + bend * 5) * s * tl, this.y + (f * 2.6 + bend * 2.5) * s * tl, this.z + s + f * 13 * s, s * (2.9 - 2.0 * f), 0.24 * (1 - f) ** 1.6 * k); }
+    // ion tail: thin, straight, blue, a little longer and brighter
+    for (let i = 1; i <= n; i++) { const f = i / n, flick = 0.75 + 0.25 * Math.sin(this.age * 14 + i * 1.7); r.addGlow(i % 3 ? ICE : [120, 190, 255], this.x + f * 1.6 * s, this.y + f * 1.0 * s, this.z + s + f * 17 * s, s * (1.5 - 1.1 * f), 0.34 * (1 - f) ** 1.3 * k * flick); }
+    // coma around the nucleus, and two jets that flicker
+    r.addGlow(ICE, this.x, this.y, this.z + s * 0.3, s * 5.2, 0.34 * k); r.addGlow([235, 250, 255], this.x, this.y, this.z, s * 2.4, 0.2 * k);
+    for (let j = 0; j < 2; j++) { const a = this.age * 1.3 + j * 3.1, f = 0.55 + 0.45 * Math.sin(this.age * 7 + j * 2); r.addGlow([210, 240, 255], this.x + Math.cos(a) * s * 0.7, this.y + Math.sin(a) * s * 0.7, this.z + s * 0.6, s * 1.3, 0.22 * f); }
+    super.draw(r); r.addGlow([200, 235, 255], this.x, this.y, this.z - s * 0.4, s * 3, 0.2 * k);
   }
 }
 
