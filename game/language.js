@@ -1,6 +1,6 @@
 // The LANGUAGE settings screen (port of the LANGUAGE choice in the PC settings). The translation engine itself is in i18n.js.
 import { LW, LH } from "../render.js";
-import { drawText } from "./ui.js";
+import { drawText, heading } from "./ui.js";
 import { btn, Stage, Settings } from "./menu.js";
 import { NAMES, available, applyLanguage, language } from "./i18n.js";
 import * as C from "./config.js";
@@ -19,7 +19,7 @@ export class LanguageScene {
   draw() { this.st.draw(-8.5, 0.6); }
   drawHud(g) {
     g.clearRect(0, 0, LW, LH); g.fillStyle = "rgba(0,0,12,.45)"; g.fillRect(0, 0, LW, LH);
-    const a = this.app, p = a.pointer, cur = language(); drawText(g, "LANGUAGE", LW / 2, 80, 80, C.CYAN, "center");
+    const a = this.app, p = a.pointer, cur = language(); heading(g, "LANGUAGE", LW / 2, 16, 72);
     this.codes.forEach((code, i) => {
       const on = code === cur, y = 170 + i * 66;
       if (btn(g, p, NAMES[code], LW / 2 - 200, y, 400, 54, true, on || i === this.sel, 30)) this.pick(code);

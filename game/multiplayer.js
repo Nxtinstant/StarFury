@@ -175,6 +175,7 @@ export class Joining extends Base {
   update(dt) {
     super.update(dt); this.t += dt;
     if (this.link.state === "ready" && this.t - this.sent > 1.5 && this.msg.startsWith("CONNECT") && this.sent < 40) { this.sent = this.t; this.link.send({ t: "hello", name: window.pilot?.name || "Pilot", lo: loSafe(this.app.loadout) }); }
+    if (this.link.state === "ready" && this.msg.startsWith("CONNECT") && this.t - (this.swT || 0) > 7 && this.sent > 0) { this.swT = this.t; this.sent = 0; this.link.cycle(); }
     if (this.link.state === "failed") { this.msg = "COULD NOT REACH THE ONLINE RELAY. CHECK YOUR CONNECTION."; this.err = true; }
     else if (this.t > 25 && this.msg === "CONNECTING...") { this.msg = "NO ONE ANSWERED. CHECK THE CODE AND THAT YOUR FRIEND IS HOSTING."; this.err = true; }
   }

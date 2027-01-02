@@ -50,7 +50,11 @@ class Cloud {
       this.auth = { id_token: d.id_token, refresh_token: d.refresh_token || (this.auth && this.auth.refresh_token) || "" }; store.set(this.auth);
     } catch (e) { this.error = "Sign-in failed: " + e.message; }
   }
-  logout() { this.auth = null; this.admin = false; store.set(null); location.assign(`https://${AUTH0_DOMAIN}/v2/logout?` + new URLSearchParams({ client_id: AUTH0_CLIENT_ID, returnTo: REDIRECT() })); }
+  async logout() {
+    try { await Promise.race([this.post("/api/logout"), new Promise((r) => setTimeout(r, 3000))]); } catch (_) {}      // closes the dashboard too
+    this.auth = null; this.admin = false; store.set(null); clearTimeout(this.pushT);
+    location.assign(`https://${AUTH0_DOMAIN}/v2/logout?` + new URLSearchParams({ client_id: AUTH0_CLIENT_ID, returnTo: REDIRECT() }));
+  }
   /** A current login token, refreshed when it is about to expire ('' when signed out). */
   async token() {
     const a = this.auth; if (!a) return "";
@@ -67,6 +71,10 @@ class Cloud {
   async get(path, timeout = 9000) {
     const tok = await this.token(), ac = new AbortController(), t = setTimeout(() => ac.abort(), timeout);
     try { const r = await fetch(BASE + path, { headers: tok ? { Authorization: "Bearer " + tok } : {}, signal: ac.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); }
+  }
+  async req(method, path, body) {
+    const tok = await this.token(); const r = await fetch(BASE + path, { method, headers: { "Content-Type": "application/json", ...(tok ? { Authorization: "Bearer " + tok } : {}) }, body: JSON.stringify(body || {}), keepalive: true });
+    return r.json();
   }
   async post(path, body) {
     const tok = await this.token(); const r = await fetch(BASE + path, { method: "POST", headers: { "Content-Type": "application/json", ...(tok ? { Authorization: "Bearer " + tok } : {}) }, body: JSON.stringify(body || {}) });
@@ -125,4 +133,47 @@ export const updater = {
     try { const r = await fetch("version.json?_=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const v = (await r.json()).v; if (this.known === null) this.known = v; else if (v !== this.known) this.ready = true; } catch (_) {}
   },
   start() { this.check(); setInterval(() => this.check(), 45000); document.addEventListener("visibilitychange", () => { if (!document.hidden) this.check(); }); },
+};
+
+// ------------------------------------------------------------------ progress follows the account
+const pristine = (d) => !d.credits && !d.cleared && !d.best && !(d.owned || []).length && !d.story && !d.coopBest;
+const mergeVal = (x, y) => {
+  if (y === undefined) return x; if (x === undefined) return structuredClone(y);
+  if (typeof x === "number" && typeof y === "number") return Math.max(x, y);
+  if (Array.isArray(x) && Array.isArray(y)) return [...new Set([...x, ...y])];
+  if (x && y && typeof x === "object" && typeof y === "object" && !Array.isArray(x)) { const o = { ...x }; for (const k of Object.keys(y)) o[k] = mergeVal(x[k], y[k]); return o; }
+  return x;
+};
+const strip = (d) => { const o = structuredClone(d); delete o.cloudRev; delete o.cloudEpoch; delete o.unsynced; return o; };
+
+export const progress = {
+  app: null, busy: false,
+  /** Called once the save is loaded. Pulls the account's progress and combines it with this device's. */
+  async attach(app) {
+    this.app = app; if (!cloud.auth || this.busy) return; this.busy = true;
+    try {
+      const r = await cloud.get("/api/profile"), sv = app.save, local = sv.d, before = JSON.stringify(local);
+      if (r.data) {
+        const reset = local.cloudEpoch !== undefined && r.epoch > local.cloudEpoch, same = local.cloudRev === r.rev && local.cloudEpoch === r.epoch;
+        if (reset || pristine(local) || (!local.unsynced && !same)) sv.d = { ...sv.d, ...strip(r.data), settings: { ...sv.d.settings, ...(r.data.settings || {}) } };   // nothing here to lose: take the account's copy
+        else if (!same) { const m = mergeVal(strip(local), strip(r.data)); m.credits = Math.max(local.credits || 0, r.data.credits || 0); m.settings = local.settings; sv.d = m; }
+      } else if (pristine(local)) {
+        try { const g = JSON.parse(localStorage.getItem("sf_save_guest") || "null"); if (g && !pristine(g)) sv.d = { ...sv.d, ...g, settings: { ...sv.d.settings, ...(g.settings || {}) } }; } catch (_) {}   // first sign-in: bring this device's guest progress along
+      }
+      sv.d.cloudEpoch = r.epoch; sv.d.cloudRev = r.rev;
+      if (JSON.stringify(sv.d) !== before) { sv.d.unsynced = true; sv.persist(); app.refreshProfile && app.refreshProfile(); }
+      await this.push();
+    } catch (_) {} finally { this.busy = false; }
+  },
+  /** The save changed: send it to the account a few seconds later (one request for a burst of changes). */
+  dirty() { if (!cloud.auth || !this.app) return; clearTimeout(cloud.pushT); cloud.pushT = setTimeout(() => this.push(), 6000); },
+  async push() {
+    const sv = this.app && this.app.save; if (!sv || !cloud.auth || !sv.d.unsynced) return;
+    try {
+      const r = await cloud.req("PUT", "/api/profile", { epoch: sv.d.cloudEpoch || 0, data: strip(sv.d) });
+      if (r.ok) { sv.d.cloudEpoch = r.epoch; sv.d.cloudRev = r.rev; sv.d.unsynced = false; sv.persist(); }
+      else if (r.stale) { sv.d.cloudEpoch = undefined; sv.d.unsynced = false; await this.attach(this.app); }
+    } catch (_) {}
+  },
+  start(app) { this.attach(app); document.addEventListener("visibilitychange", () => { if (document.hidden) this.push(); else this.attach(app); }); addEventListener("pagehide", () => this.push()); },
 };

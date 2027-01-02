@@ -10,15 +10,17 @@ import { LanguageScene } from "./language.js";
 import { AccessScene } from "./access.js";
 import { MultiplayerMenu } from "./multiplayer.js";
 import { TutorialScene, TutorialOffer } from "./tutorial.js";
-import { cloud } from "./cloud.js";
+import { cloud, progress } from "./cloud.js";
 import { LeaderboardScreen, accountChip } from "./cloudui.js";
+import { AboutScene } from "./about.js";
 
 export class Save {
   constructor(id) {
     this.key = "sf_save_" + (id || "guest"); this.d = { credits: 0, owned: [], equipped: {}, best: 0, cleared: 0, levelBest: {}, settings: { shake: true, reduce_flash: false, show_fps: false, quality: "Auto", lang: "en", tutorial_done: false, colorblind: "OFF", contrast: false, game_speed: "100%", text_size: "NORMAL" } };
     try { const r = JSON.parse(localStorage.getItem(this.key) || "null"); if (r) Object.assign(this.d, r, { settings: { ...this.d.settings, ...(r.settings || {}) } }); } catch (_) {}
   }
-  save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (_) {} }
+  persist() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (_) {} }
+  save() { this.d.unsynced = true; this.persist(); progress.dirty(); }
   levelOpen(n) { return n >= 1 && n <= Math.min(C.LEVEL_COUNT, this.d.cleared + 1) || (n >= 1 && n <= C.LEVEL_COUNT && cloud.levelForced(n)); }
   completeLevel(n, score) { if (this.levelOpen(n)) this.d.cleared = Math.max(this.d.cleared, n); this.d.levelBest[n] = Math.max(this.d.levelBest[n] || 0, score); this.save(); }
   buy(it) { if (this.d.credits < it.price) return false; this.d.credits -= it.price; this.d.owned.push(it.id); this.save(); return true; }
@@ -55,7 +57,7 @@ export const btn = (g, p, label, x, y, w, h, on = true, hot = false, fs = 30) =>
 export class MainMenu {
   constructor(app) {
     this.app = app; this.st = new Stage(app); this.sel = 0; this.t = 0;
-    this.main = ["STORY", "LEVELS", "PLAY ENDLESS", "CO-OP ONLINE"]; this.more = ["SHOP", "TUTORIAL", "HOW TO PLAY", "SETTINGS", "LEADERBOARD"]; this.items = [...this.main, ...this.more];
+    this.main = ["STORY", "LEVELS", "PLAY ENDLESS", "CO-OP ONLINE"]; this.more = ["SHOP", "TUTORIAL", "HOW TO PLAY", "SETTINGS", "LEADERBOARD", "ABOUT"]; this.items = [...this.main, ...this.more];
     app.audio.stopMusic(); app.syncBackground(1, true);
   }
   update(dt) {
@@ -75,6 +77,7 @@ export class MainMenu {
     const a = this.app, mode = { "STORY": "story", "LEVELS": "levels", "PLAY ENDLESS": "endless", "CO-OP ONLINE": "coop" }[k], shut = mode && cloud.modeClosed(mode);
     if (shut) { this.note = shut; this.noteT = 3; a.audio.play("hit", 0.4); return; }
     if (k === "LEADERBOARD") { a.scene = new LeaderboardScreen(a); return; }
+    if (k === "ABOUT") { a.scene = new AboutScene(a); return; }
     if (k === "STORY") openStory(a); else if (k === "LEVELS") a.scene = new LevelSelect(a); else if (k === "PLAY ENDLESS") a.start(); else if (k === "SHOP") a.scene = new Shop(a); else if (k === "SETTINGS") a.scene = new Settings(a);
     else if (k === "CO-OP ONLINE") a.scene = new MultiplayerMenu(a); else if (k === "TUTORIAL") a.scene = new TutorialScene(a); else if (k === "HOW TO PLAY") a.scene = new HowTo(a);
   }

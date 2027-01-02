@@ -38,6 +38,8 @@ export class App {
   }
   /** Called once the sign-in screen is done: load this pilot's saved progress. */
   profile() { this.save = new Save(window.pilot?.id); this.audio.master = this.save.d.volume ?? 0.8; this.loadout = makeLoadout(this.data, this.save.d.owned, this.save.d.equipped); this.best = this.save.d.best; this.applySettings(); }
+  /** The save was replaced by the account's progress: pick up its ship, best score and settings. */
+  refreshProfile() { const d = this.save.d; this.audio.master = d.volume ?? 0.8; this.loadout = makeLoadout(this.data, d.owned, d.equipped); this.best = d.best; this.applySettings(); if (this.scene instanceof MainMenu) this.menu(); }
   menu() { this.pointer.clicked = false; this.input.pressed.length = 0; this.scene = new MainMenu(this); }
   start() { this.loadout = makeLoadout(this.data, this.save.d.owned, this.save.d.equipped); this.scene = new GameScene(this, "endless"); }
   startLevel(n) { this.loadout = makeLoadout(this.data, this.save.d.owned, this.save.d.equipped); this.scene = new GameScene(this, "levels", n); }

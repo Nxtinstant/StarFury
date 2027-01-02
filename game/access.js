@@ -1,7 +1,7 @@
 // Port of starfury/access.py (colour-blind correction, high contrast) plus the accessibility settings of the PC game
 // (text size, game speed, screen shake, reduce flashes). The picture filter is an SVG feColorMatrix on the game canvas.
 import { LW, LH } from "../render.js";
-import { drawText, look } from "./ui.js";
+import { drawText, look, heading } from "./ui.js";
 import { btn, Stage, Settings } from "./menu.js";
 import * as C from "./config.js";
 
@@ -63,7 +63,7 @@ export class AccessScene {
   draw() { this.st.draw(-8.5, 0.6); }
   drawHud(g) {
     g.clearRect(0, 0, LW, LH); g.fillStyle = "rgba(0,0,12,.45)"; g.fillRect(0, 0, LW, LH);
-    const a = this.app, p = a.pointer, s = a.save.d.settings; drawText(g, "ACCESSIBILITY", LW / 2, 76, 80, C.CYAN, "center");
+    const a = this.app, p = a.pointer, s = a.save.d.settings; heading(g, "ACCESSIBILITY", LW / 2, 16, 72);
     const tog = (k) => () => { s[k] = !s[k]; }, onoff = (v) => (v ? "ON" : "OFF");
     const rows = [["COLOUR-BLIND FILTER", s.colorblind, () => { s.colorblind = next(COLORBLIND_MODES, s.colorblind); }], ["HIGH CONTRAST", onoff(s.contrast), tog("contrast")],
       ["GAME SPEED", s.game_speed, () => { s.game_speed = next(Object.keys(GAME_SPEEDS), s.game_speed); }], ["TEXT SIZE", s.text_size, () => { s.text_size = next(Object.keys(TEXT_SIZES), s.text_size); }],

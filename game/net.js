@@ -42,7 +42,7 @@ export class Link {
   get outTopic() { return `sf1/w/${this.room}/${this.role === "h" ? "h2g" : "g2h"}`; }
   try(i) {
     if (this.closed) return; if (i >= this.brokers.length) { this.state = "failed"; this.onstate(this.state); return; }
-    const [name, url] = this.brokers[i]; let ws, ok = false, st = { buf: new Uint8Array(0) };
+    this.at = i; const [name, url] = this.brokers[i]; let ws, ok = false, st = { buf: new Uint8Array(0) };
     const fail = () => { if (this.closed || ok === "dead") return; const was = ok; ok = "dead"; clearInterval(this.ping); if (was === true) { this.state = "lost"; this.onstate(this.state); } else { this.failovers++; this.try(i + 1); } };
     try { ws = new WebSocket(url, "mqtt"); } catch (_) { fail(); return; }
     ws.binaryType = "arraybuffer"; this.ws = ws; const timer = setTimeout(() => { if (ok !== true) { try { ws.close(); } catch (_) {} fail(); } }, 6000);
@@ -56,6 +56,8 @@ export class Link {
       }
     };
   }
+  /** Nobody answered on this relay: drop it and try the next one (the host may be on another). */
+  cycle() { if (this.closed) return; clearInterval(this.ping); try { this.ws.onclose = this.ws.onerror = null; this.ws.close(); } catch (_) {} this.at = ((this.at ?? 0) + 1) % this.brokers.length; this.state = "connecting"; this.try(this.at); }
   send(obj) {
     if (this.state !== "ready") { if (this.state === "connecting") this.pending.push(obj); return; }
     const s = JSON.stringify(obj); this.tx += s.length; try { this.ws.send(mqtt.publish(this.outTopic, s)); } catch (_) {}
